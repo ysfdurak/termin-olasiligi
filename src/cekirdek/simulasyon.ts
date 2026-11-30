@@ -1,9 +1,10 @@
 // Monte Carlo simülasyonu: her turda her işe PERT dağılımından süre çekilir, ağ hesaplanır.
 // Binlerce turun proje süreleri olasılık eğrisini verir.
-import { agKur, dogrula, gecis, hataVar, kritikYol } from './ag.ts';
+import { agKur, bittiMi, dogrula, gecis, gecisKaynakli, hataVar, kaynakTamponu, kritikYol } from './ag.ts';
+import type { Ag, KaynakTampon } from './ag.ts';
 import { metindenTohum, normalUretec, pertCek, pertOrtalama, pertSapma, uretec } from './rastgele.ts';
 import { gecenIsGunu, isGunuSay } from './takvim.ts';
-import type { Proje, SimSecenek, Sonuc, TekTur } from './tipler.ts';
+import type { Proje, RiskSonucu, SimSecenek, Sonuc, TekTur } from './tipler.ts';
 
 export const VARSAYILAN_TUR = 10000;
 export const EN_COK_TUR = 200000;
@@ -47,7 +48,15 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
   const tur = Math.max(100, Math.min(EN_COK_TUR, Math.round(secenek?.tur ?? VARSAYILAN_TUR)));
   const tohum = tohumBul(p, secenek);
   const gecen = gecenGunBul(p);
-  const ag = agKur(p.isler, gecen);
+  const ag = agKur(p.isler, gecen, !!p.kaynakKisiti);
+  const tampon = kaynakTamponu(ag);
+  const hesapla = (s: Float64Array, es: Float64Array, ef: Float64Array, lf: Float64Array, kr: Uint8Array) =>
+    tampon ? gecisKaynakli(ag, s, es, ef, lf, kr, tampon) : gecis(ag, s, es, ef, lf, kr);
+  const riskler = riskleriDerle(p, ag);
+  const rSay = new Float64Array(riskler.length);
+  const rToplam = new Float64Array(riskler.length);
+  const rGecikme = new Float64Array(riskler.length);
+  const oldu = new Uint8Array(riskler.length);
   const n = ag.n;
   const r = uretec(tohum);
   const z = normalUretec(r);
@@ -69,8 +78,20 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
 
   for (let k = 0; k < tur; k++) {
     for (let i = 0; i < n; i++) sure[i] = ag.sabit[i] ? ag.a[i] : pertCek(ag.a[i], ag.m[i], ag.b[i], r, z);
-    const t = gecis(ag, sure, es, ef, lf, kritik);
+    // Ortak riskler: risk yoksa rastgele sayı çekilmez, sonuçlar risksiz projede birebir aynı kalır.
+    for (let q = 0; q < riskler.length; q++) {
+      const rk = riskler[q];
+      oldu[q] = 0;
+      if (r() >= rk.olasilik) continue;
+      const g = rk.b - rk.a <= 0 ? rk.a : pertCek(rk.a, rk.m, rk.b, r, z);
+      for (const i of rk.isler) sure[i] += g;
+      oldu[q] = 1;
+      rSay[q]++;
+      rGecikme[q] += g;
+    }
+    const t = hesapla(sure, es, ef, lf, kritik);
     toplamlar[k] = t;
+    for (let q = 0; q < riskler.length; q++) if (oldu[q]) rToplam[q] += t;
     sy += t;
     syy += t * t;
     for (let i = 0; i < n; i++) {
@@ -80,7 +101,7 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
       sxy[i] += sure[i] * t;
     }
     if (k === 0) {
-      const yol = kritikYol(ag, ef, kritik, es);
+      const yol = kritikYol(ag, ef, kritik, es, tampon);
       const o: TekTur = { sureler: {}, baslangic: {}, bitis: {}, kritikYol: yol.map((i) => ag.kod[i]), toplam: t };
       for (let i = 0; i < n; i++) {
         o.sureler[ag.kod[i]] = ef[i] - es[i];
@@ -123,10 +144,18 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
     sureMs: 0,
   };
   if (p.planTarihi) {
-    const gun = isGunuSay(p.baslangic, p.planTarihi);
+    const gun = isGunuSay(p.baslangic, p.planTarihi, p.tatiller);
     sonuc.plan = { gun, olasilik: olasilik(sirali, gun) };
   }
   if (gecen > 0) sonuc.gecenGun = gecen;
+  if (tampon) sonuc.kaynakKisiti = true;
+  if (riskler.length) {
+    sonuc.riskler = riskler.map((rk, q): RiskSonucu => {
+      const c = rSay[q];
+      const etki = c > 0 && c < tur ? rToplam[q] / c - (sy - rToplam[q]) / (tur - c) : 0;
+      return { kod: rk.kod, ad: rk.ad, gerceklesme: c / tur, etki, ortalamaGecikme: c > 0 ? rGecikme[q] / c : 0 };
+    });
+  }
   if (secenek?.hedefGun !== undefined) sonuc.hedef = { gun: secenek.hedefGun, olasilik: olasilik(sirali, secenek.hedefGun) };
   sonuc.sureMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
   return sonuc;
@@ -134,19 +163,51 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
 
 /** Sabit sürelerle ağ hesabı. `sec` her işin üç noktasından birini seçer. */
 export function gecenGunBul(p: Proje): number {
-  return p.durumTarihi ? gecenIsGunu(p.baslangic, p.durumTarihi) : 0;
+  return p.durumTarihi ? gecenIsGunu(p.baslangic, p.durumTarihi, p.tatiller) : 0;
 }
 
-function sabitHesap(p: Proje, sec: (a: number, m: number, b: number) => number) {
-  const ag = agKur(p.isler, gecenGunBul(p));
+interface DerliRisk {
+  kod: string;
+  ad: string;
+  olasilik: number;
+  a: number;
+  m: number;
+  b: number;
+  /** Etkilenen, henüz bitmemiş işlerin indeksleri. */
+  isler: number[];
+}
+
+/** Riskleri dizine çevirir. Biten işler etkilenmez (gecikme olduysa gerçekleşen süreye zaten girmiştir). */
+function riskleriDerle(p: Proje, ag: Ag): DerliRisk[] {
+  if (!Array.isArray(p.riskler) || !p.riskler.length) return [];
+  const indeks = new Map(ag.kod.map((k, i) => [k, i]));
+  return p.riskler.map((rk) => ({
+    kod: rk.kod,
+    ad: rk.ad || rk.kod,
+    olasilik: rk.olasilik,
+    a: rk.iyimser,
+    m: rk.olasi,
+    b: rk.kotumser,
+    isler: [...new Set(rk.isler)].map((k) => indeks.get(k)!).filter((i) => i !== undefined && !bittiMi(p.isler[i])),
+  }));
+}
+
+/**
+ * Sabit sürelerle ağ hesabı. `sec` her işin üç noktasından birini seçer.
+ * `kaynakli` false ise kaynak kısıtı yok sayılır (klasik PERT karşılaştırması bilerek kısıtsızdır).
+ * Ortak riskler burada yoktur: klasik plan riskleri hesaba katmaz.
+ */
+function sabitHesap(p: Proje, sec: (a: number, m: number, b: number) => number, kaynakli = true) {
+  const ag = agKur(p.isler, gecenGunBul(p), kaynakli && !!p.kaynakKisiti);
+  const tampon: KaynakTampon | null = kaynakTamponu(ag);
   const sure = new Float64Array(ag.n);
   for (let i = 0; i < ag.n; i++) sure[i] = sec(ag.a[i], ag.m[i], ag.b[i]);
   const es = new Float64Array(ag.n);
   const ef = new Float64Array(ag.n);
   const lf = new Float64Array(ag.n);
   const kr = new Uint8Array(ag.n);
-  const toplam = gecis(ag, sure, es, ef, lf, kr);
-  const yol = kritikYol(ag, ef, kr, es);
+  const toplam = tampon ? gecisKaynakli(ag, sure, es, ef, lf, kr, tampon) : gecis(ag, sure, es, ef, lf, kr);
+  const yol = kritikYol(ag, ef, kr, es, tampon);
   return { ag, toplam, yol: yol.map((i) => ag.kod[i]), yolIndeks: yol };
 }
 
@@ -161,7 +222,7 @@ export function deterministikPlan(p: Proje): { toplam: number; yol: string[] } {
  * varyansları toplanır, normal dağılım varsayılır. Paralel kolları yok sayar (birleşme yanlılığı).
  */
 export function klasikPert(p: Proje): { ortalama: number; stdSapma: number; p85: number; yol: string[] } {
-  const h = sabitHesap(p, (a, m, b) => pertOrtalama(a, m, b));
+  const h = sabitHesap(p, (a, m, b) => pertOrtalama(a, m, b), false);
   let v = 0;
   for (const i of h.yolIndeks) v += pertSapma(h.ag.a[i], h.ag.b[i]) ** 2;
   const s = Math.sqrt(v);

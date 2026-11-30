@@ -21,14 +21,24 @@ const M: Record<Bulgu['kod'], Record<Dil, (l: string, d: string) => string>> = {
   tek_nokta: { tr: (l) => `${l}: üç tahmin aynı; iş sabit süreli sayılır, belirsizliği yok.`, en: (l) => `${l}: all three estimates are equal; the task is treated as fixed, with no uncertainty.` },
   kopuk: { tr: (l) => `Hiçbir işe bağlı olmayan iş: ${l}. Bağımlılık unutulmuş olabilir.`, en: (l) => `Not connected to any task: ${l}. A dependency may be missing.` },
   cakisan_sorumlu: {
-    tr: (l, d) => `${d}: ${l} aynı anda yürüyebilir. Araç kaynak kısıtını hesaba katmaz; gerçekte sırayla yapılacaksa öncül ekleyin.`,
-    en: (l, d) => `${d}: ${l} can run at the same time. The tool does not model resource limits; if they will be done one after another, add a predecessor.`,
+    tr: (l, d) => `${d}: ${l} aynı anda yürüyebilir. Bir kişi ikisini birden yapamıyorsa "Kaynak kısıtı"nı açın ya da öncül ekleyin.`,
+    en: (l, d) => `${d}: ${l} can run at the same time. If one person cannot do both at once, turn on "Resource limits" or add a predecessor.`,
   },
   tarih_bicim: {
     tr: (_l, d) => (d === 'planTarihi' ? 'Plan tarihi geçerli bir tarih değil.' : d === 'durumTarihi' ? 'Veri tarihi geçerli değil ya da başlangıçtan önce.' : 'Başlangıç tarihi geçerli bir tarih değil.'),
     en: (_l, d) => (d === 'planTarihi' ? 'The committed date is not a valid date.' : d === 'durumTarihi' ? 'The status date is invalid or before the start.' : 'The start date is not a valid date.'),
   },
   plan_once: { tr: () => 'Plan tarihi başlangıçtan önce olamaz.', en: () => 'The committed date cannot be before the start date.' },
+  tatil_bicim: { tr: (_l, d) => `Tatil listesinde geçersiz tarih: "${d}" (YYYY-AA-GG olmalı).`, en: (_l, d) => `Invalid date in the holiday list: "${d}" (use YYYY-MM-DD).` },
+  cok_tatil: { tr: (_l, d) => `En çok ${d} tatil günü girilebilir.`, en: (_l, d) => `At most ${d} holidays are allowed.` },
+  cok_risk: { tr: (_l, d) => `En çok ${d} ortak risk girilebilir.`, en: (_l, d) => `At most ${d} shared risks are allowed.` },
+  risk_kod: { tr: (l) => `Risk kodu boş, geçersiz ya da tekrar ediyor${l ? ` (${l})` : ''}.`, en: (l) => `A risk code is empty, invalid or repeated${l ? ` (${l})` : ''}.` },
+  risk_olasilik: { tr: (l) => `${l}: risk olasılığı %0 ile %100 arasında olmalı.`, en: (l) => `${l}: the risk probability must be between 0% and 100%.` },
+  risk_sure: { tr: (l) => `${l}: gecikme tahminleri sayı olmalı ve iyimser ≤ olası ≤ kötümser sırasında olmalı.`, en: (l) => `${l}: delay estimates must be numbers with optimistic ≤ most likely ≤ pessimistic.` },
+  risk_is: {
+    tr: (l, d) => (d ? `${l}: etkilenen iş "${d}" projede yok.` : `${l}: riskin etkilediği en az bir iş seçin.`),
+    en: (l, d) => (d ? `${l}: affected task "${d}" does not exist.` : `${l}: pick at least one task the risk affects.`),
+  },
 };
 
 export function bulguMetni(b: Bulgu, dil: Dil = 'tr'): string {

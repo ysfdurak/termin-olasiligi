@@ -28,5 +28,5 @@ export function tarih(t, dil, uzun = false) {
 
 /** Simülasyondaki iş günü değerini proje takvimiyle tarihe çevirir. */
 export function gunTarih(proje, gun, dil, uzun = false) {
-  return tarih(bitisTarihi(proje.baslangic, gun), dil, uzun);
+  return tarih(bitisTarihi(proje.baslangic, gun, proje.tatiller), dil, uzun);
 }

@@ -3,6 +3,7 @@ import { sayiOku } from '../../cekirdek/ice-aktar.ts';
 import { useDil } from '../i18n.js';
 import { Ag } from '../bilesenler/Ag.jsx';
 import { Bulgular } from './Sonuc.jsx';
+import { Ayarlar } from './Ayarlar.jsx';
 import { olay } from '../olcum.js';
 
 /** Metin olarak düzenlenen hücre: yazarken bozulmaz, değer her tuşta üst bileşene gider. */
@@ -147,6 +148,7 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
         </button>
         {uyarilar.length > 0 && <Bulgular bulgular={uyarilar} baslik={t('uyarilar')} />}
       </section>
+      <Ayarlar proje={proje} guncelle={guncelle} bulgular={bulgular} />
       {!hatalar.length && (
         <section className="kart">
           <h2>{t('ag_baslik')}</h2>

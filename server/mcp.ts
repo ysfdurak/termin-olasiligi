@@ -36,6 +36,23 @@ const projeSema = z.object({
   planTarihi: tarihSema.optional().describe('Söz verilen bitiş tarihi'),
   durumTarihi: tarihSema.optional().describe('Sürmekte olan projede veri tarihi (bugün): bitmemiş işler bu tarihten önce başlayamaz'),
   isler: z.array(isSema).min(1).max(SINIR.is),
+  tatiller: z.array(tarihSema).max(SINIR.tatil).optional().describe('Resmî tatil ve kapalı günler; iş günü sayılmaz'),
+  kaynakKisiti: z.boolean().optional().describe('true ise aynı sorumlunun işleri aynı anda yürümez; sırayı kritikliğe göre araç verir'),
+  riskler: z
+    .array(
+      z.object({
+        kod: z.string().min(1).max(20),
+        ad: z.string().max(SINIR.adUzunluk),
+        olasilik: z.number().min(0).max(1).describe('Gerçekleşme olasılığı (0–1)'),
+        iyimser: z.number().min(0).max(SINIR.sure),
+        olasi: z.number().min(0).max(SINIR.sure),
+        kotumser: z.number().min(0).max(SINIR.sure),
+        isler: z.array(z.string().max(20)).min(1).max(SINIR.is).describe('Etkilenen işlerin kodları; gecikme hepsine birlikte eklenir'),
+      }),
+    )
+    .max(SINIR.risk)
+    .optional()
+    .describe('Birden çok işi aynı anda geciktirebilen ortak riskler (ör. "tedarikçi gecikir")'),
 });
 const kaynak = {
   ornek: z.enum(['ornek-yontem', 'ornek-iade', 'ornek-panel']).optional().describe('Hazır örnek projenin kimliği (ornek_projeler aracından)'),
@@ -64,26 +81,30 @@ function projeAl(a: Kaynak): Proje {
   };
   if (a.proje.planTarihi) p.planTarihi = a.proje.planTarihi;
   if (a.proje.durumTarihi) p.durumTarihi = a.proje.durumTarihi;
+  if (a.proje.tatiller?.length) p.tatiller = a.proje.tatiller;
+  if (a.proje.kaynakKisiti) p.kaynakKisiti = true;
+  if (a.proje.riskler?.length) p.riskler = a.proje.riskler;
   return p;
 }
 
 function hesapla(p: Proje, dil: 'tr' | 'en', tur?: number, hedef?: string): Sonuc {
   const b = dogrula(p);
   if (hataVar(b)) throw new KullaniciHatasi('Proje hatalı:\n- ' + b.filter((x) => x.seviye === 'hata').map((x) => bulguMetni(x, dil)).join('\n- '));
-  return simuleEt(p, { tur: tur ?? 10000, hedefGun: hedef ? isGunuSay(p.baslangic, hedef) : undefined });
+  return simuleEt(p, { tur: tur ?? 10000, hedefGun: hedef ? isGunuSay(p.baslangic, hedef, p.tatiller) : undefined });
 }
 
 const yuvarla = (x: number, b = 1) => Math.round(x * 10 ** b) / 10 ** b;
 
 function tarihli(p: Proje, gun: number) {
-  return { gun: yuvarla(gun), tarih: bitisTarihi(p.baslangic, gun) };
+  return { gun: yuvarla(gun), tarih: bitisTarihi(p.baslangic, gun, p.tatiller) };
 }
 
 function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
   const uyarilar = dogrula(p).filter((x) => x.seviye === 'uyari').map((x) => bulguMetni(x, dil));
   const o: Record<string, unknown> = {
     proje: { ad: p.ad, baslangic: p.baslangic, planTarihi: p.planTarihi ?? null, durumTarihi: p.durumTarihi ?? null, isSayisi: p.isler.length },
-    birim: 'iş günü (hafta sonları sayılmaz)',
+    birim: p.tatiller?.length ? 'iş günü (hafta sonları ve projenin tatil günleri sayılmaz)' : 'iş günü (hafta sonları sayılmaz)',
+    kaynakKisiti: !!s.kaynakKisiti,
     p50: tarihli(p, s.p50),
     p85: tarihli(p, s.p85),
     p95: tarihli(p, s.p95),
@@ -94,7 +115,10 @@ function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
     tur: s.tur,
     tohum: s.tohum,
   };
-  if (s.hedef) o.hedef = { tarih: bitisTarihi(p.baslangic, Math.max(1, s.hedef.gun)), gun: s.hedef.gun, olasilik: yuvarla(s.hedef.olasilik, 3) };
+  if (s.hedef) o.hedef = { tarih: bitisTarihi(p.baslangic, Math.max(1, s.hedef.gun), p.tatiller), gun: s.hedef.gun, olasilik: yuvarla(s.hedef.olasilik, 3) };
+  if (s.riskler) {
+    o.ortakRiskler = s.riskler.map((r) => ({ kod: r.kod, ad: r.ad, gerceklesme: yuvarla(r.gerceklesme, 3), gerceklesinceTerminKaymasiGun: yuvarla(r.etki), ortalamaGecikmeGun: yuvarla(r.ortalamaGecikme) }));
+  }
   if (uyarilar.length) o.uyarilar = uyarilar;
   const sap = tahminSapmasi(p);
   if (sap.toplam) o.bitenIslerdeSapma = { adet: sap.toplam.adet, gerceklesenBoluOlasi: yuvarla(sap.toplam.oran, 2), not: 'Yalnız gösterilir; kalibrasyon V2' };
@@ -128,12 +152,13 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
 
   function sunucuKur() {
     const s = new McpServer(
-      { name: 'termin-olasiligi', version: '0.1.1' },
+      { name: 'termin-olasiligi', version: '0.2.0' },
       {
         instructions:
           'Termin Olasılığı, projenin bitiş tarihini Monte Carlo simülasyonuyla olasılık olarak verir. Süreler iş günüdür (hafta sonu sayılmaz). ' +
           'Sunucu veri saklamaz: araçlara ya hazır örnek kimliği (ornek) ya da proje nesnesi (proje) verilir; proje_yukle ve is_tahmini_guncelle güncel proje nesnesini döner, sonraki çağrıda onu kullan. ' +
-          'Sonucu kullanıcıya tek tarih olarak değil olasılıkla anlat (%50, %85, %95). Sonuç girilen tahminler kadar iyidir; kaynak kısıtı ve tatiller hesaba katılmaz.',
+          'Sonucu kullanıcıya tek tarih olarak değil olasılıkla anlat (%50, %85, %95). Sonuç girilen tahminler kadar iyidir. ' +
+          'İsteğe bağlı: proje.tatiller (iş günü sayılmaz), proje.kaynakKisiti (aynı sorumlunun işleri sıraya girer), proje.riskler (birden çok işi birlikte geciktiren ortak riskler). Verilmezse hesaba katılmaz.',
       },
     );
 
