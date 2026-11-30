@@ -158,6 +158,52 @@ TypeScript'te ayrı yazıldı ve aynı sonuçları vermek zorunda (`tests/cekird
 
 ---
 
+### 4.7 V2: kaynak kısıtı, tatil takvimi ve ortak risk (30 Kasım 2026)
+
+Üçü de projeye **isteğe bağlı alan** olarak eklendi (`kaynakKisiti`, `tatiller`, `riskler`). Boşken
+motor V1'le birebir aynı sayıyı verir: rastgele sayı akışı değişmesin diye risk yoksa hiç sayı
+çekilmez. Bunu `tests/cekirdek.test.ts` › "Ortak risk ve tatil yoksa sonuç birebir aynı" denetler.
+
+**Kaynak kısıtı: iki geçişli, kritikliğe duyarlı seri zamanlama** (`ag.ts` › `gecisKaynakli`)
+
+```mermaid
+flowchart LR
+  S[Bu turun süreleri] --> G1[1. geçiş: kaynak yokmuş gibi ağ<br/>her işin en geç bitişi LF]
+  G1 --> SR[İşleri sırala:<br/>LF küçük önce, sonra erken başlangıç, sonra topolojik sıra]
+  SR --> G2[2. geçiş: sırayla yerleştir<br/>başlangıç = max öncüllerin bitişi, sorumlunun boşalması]
+  G2 --> GG[Geri geçiş: aynı sorumludaki sonraki iş de ardıl sayılır<br/>kritik zincir kaynak beklemesini gösterir]
+```
+
+| Karar | Neye yol açtı |
+| --- | --- |
+| Öncelik = kaynaksız ağdaki en geç bitiş (LF) | Yolun sonuna uzun zincir bağlayan iş önce yapılır. Test: A (5 gün → D 5 gün) ve B (2 gün, ardılı yok) aynı kişide; araç A'yı önce alır, proje 10 gün. B önce alınsaydı 12 olurdu |
+| Bu sıralama aynı zamanda topolojik | Öncülün LF'si ardılınkinden büyük olamaz; eşitlikte erken başlangıç, sonra topolojik sıra bozar. Ayrı bir "hazır işler kümesi" tutmaya gerek kalmadı; her tur O(n log n) |
+| Boşluk doldurma yok | Sorumlu bir işi bitirip boşta beklerken sonraki iş o boşluğa sıkıştırılmaz. Kod basit ve hızlı, sonuç **biraz kötümser**. Arayüz ve README bunu söylüyor |
+| Klasik PERT karşılaştırması kısıtsız kaldı | "Klasik PERT %85" kâğıt üstündeki yöntemi temsil eder; kısıt eklemek karşılaştırmanın anlamını bozardı. "En olası sürelerle plan" ise kısıtlı hesaplanır |
+| Sorumlu adı büyük/küçük harfe duyarsız (`tr` yerel) | "Ece" ve "ece" aynı kişi sayılır |
+| Biten iş kaynak tutmaz | Geçmişteki iş bugünkü sırayı etkilemez |
+
+**Tatil takvimi** (`takvim.ts`): her fonksiyon isteğe bağlı tatil listesi alır. `isGunuSay` hafta hafta
+hızlı sayar, sonra aralığa düşen hafta içi tatilleri düşer (hafta sonuna düşen tatil iki kez düşülmez,
+testi var). "Sabit resmî tatilleri ekle" düğmesi 1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs, 15 Temmuz,
+30 Ağustos ve 29 Ekim'i ekler; Ramazan ve Kurban Bayramı her yıl değiştiği için bilerek eklenmez.
+
+**Ortak risk** (`simulasyon.ts` › `riskleriDerle`): her turda risk `olasilik` ile gerçekleşir. Gerçekleşirse
+üç noktalı gecikmeden **bir kez** çekilir ve listelenen her işe aynı değer eklenir. Bağımsız gecikmeler
+birbirini kısmen dengeler; ortak gecikme dengelemez. Sonuç ekranı her risk için "termin kayması"nı
+gösterir: risk gerçekleşen turlardaki ortalama süre eksi gerçekleşmeyenlerinki. Bu değer işe eklenen
+gecikmeden büyük olabilir (risk art arda iki işi vuruyorsa) ya da küçük olabilir (işler kritik yolda
+değilse bolluk emer).
+
+**Şöyle daha iyi olur (öneriler, karar senin):**
+- Boşluk doldurma (insertion): her sorumlu için boş aralık listesi tutmak. Kötümserliği giderir, kod
+  karmaşıklaşır; önce gerçek bir projede farkın ne kadar olduğuna bak.
+- Kısmi kapasite: "Ece haftanın yarısında bu projede" gibi. Şu an bir kişi = bir iş.
+- Dinî bayramlar için yıl tablosu (Diyanet takvimi) eklenebilir; şimdilik elle giriliyor.
+- **Burada bir test daha yapalım:** İade örneğinde sorumlular dolu. Kaynak kısıtını açıp %85'in ne kadar
+  kaydığını gerçek bir projenle karşılaştır; tarayıcı denemesinde kısıt + 7 tatil + 1 risk %85'i
+  46,9'dan 52,2 iş gününe taşıdı.
+
 ## 5. Teknoloji seçimleri
 
 | Seçim | Neden | Elenen alternatif |
@@ -179,18 +225,18 @@ TypeScript'te ayrı yazıldı ve aynı sonuçları vermek zorunda (`tests/cekird
 src/cekirdek/
   tipler.ts      Is, Proje, Sonuc, Bulgu tipleri
   rastgele.ts    üreteç, normal, gamma, PERT çekilişi
-  ag.ts          doğrulama (19 bulgu türü), topolojik sıra, ileri/geri geçiş, kritik yol
+  ag.ts          doğrulama (26 bulgu türü), topolojik sıra, ileri/geri geçiş, kaynak kısıtlı geçiş, kritik yol
   simulasyon.ts  Monte Carlo döngüsü, yüzdelik, eğri, histogram, klasik PERT, en olası plan
   senaryo.ts     aynı tohumla önce/sonra
   sapma.ts       biten işlerde gerçekleşen/olası (yalnız gösterim; kalibrasyon V2)
-  takvim.ts      iş günü ↔ tarih
+  takvim.ts      iş günü ↔ tarih, tatil listesi, sabit resmî tatiller
   ice-aktar.ts   CSV okuyucu, başlık eşleme (TR/EN/Pusula), CSV yazıcı (formül enjeksiyonu önlemi)
   ornekler.ts    üç örnek proje (tarihler bugüne göre; panel örneğinde veri tarihi = bugün)
   metin.ts       bulgu metinleri TR/EN (web ve MCP aynı cümle)
 src/web/
   App.jsx        yönlendirme (#/p/<id>/<sekme>), kayıt, dil
   useSim.js      Worker'a iş gönderme, 250 ms bekleyip yeniden hesap
-  ekranlar/      Projeler, ProjeEkrani, Sonuc, Isler, Senaryo, Nasil
+  ekranlar/      Projeler, ProjeEkrani, Sonuc, Isler, Ayarlar (takvim, kaynak, risk), Senaryo, Nasil
   bilesenler/    Egri.jsx (eğri + histogram), Ag.jsx (iş ağı)
   xlsx.js        .xlsx okuma/yazma
   depo.js        localStorage ve yedek dosyası (güven sınırı)
@@ -296,9 +342,9 @@ sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör
 
 ## 9. Bilinen sınırlar ve sonraki adımlar
 
-- İşler bağımsız varsayılır (ortak risk yok). İleride korelasyon katsayısı seçeneği.
-- Kaynak kısıtı yok; aynı sorumluya çakışan işler yalnız uyarı.
-- Tatil yok. "Devam eden" iş toplam süresiyle hesaplanır; veri tarihi onun bugünden önce bitmesini
+- İş süreleri bağımsız çekilir; birlikte kayan işler ortak risk olarak girilmeli (V2). Korelasyon katsayısı yok.
+- Kaynak kısıtı isteğe bağlı ve boşluk doldurmaz (biraz kötümser); kısmi kapasite yok.
+- Tatiller elle ya da sabit resmî tatil düğmesiyle; dinî bayramlar elle. Vardiya yok. "Devam eden" iş toplam süresiyle hesaplanır; veri tarihi onun bugünden önce bitmesini
   engeller ama "kalan gün" alanı yok (Pusula bağlantısında eklenmeli).
 - **V1.1:** Pusula MCP'sinden doğrudan proje çekme. **V2:** kalibrasyon (kategori başına ≥10 biten iş),
   girişli kayıt. **V3:** Domino (gecikmenin ağda yayılımı).
@@ -341,6 +387,19 @@ olan projede bugünü bilmeyen bir tahmin aracı, gecikmeyi geçmişe gömer.
 Her iş için üç tahminden PERT dağılımı kuruyorum. Her turda her işe bu dağılımdan bir süre çekip ağı
 hesaplıyorum: bir iş, öncüllerinin en geç biteni bitince başlar. 10.000 turun proje süresini sıralayıp
 %85'inci değeri alıyorum ve iş günü takvimiyle tarihe çeviriyorum.
+
+**1a. "Kaynak kısıtını nasıl modelledin, neden bu yöntem?"**
+Her turda önce kaynak yokmuş gibi ağı hesaplıyorum ve her işin en geç bitişini (LF) çıkarıyorum. İşleri
+LF'ye göre sıralayıp tek tek yerleştiriyorum: iş, öncülleri bitince ve sorumlusu boşalınca başlar.
+LF küçük olan iş daha kritiktir; bu sıralama bağımlılıklara da uyduğu için ayrı bir kuyruk gerekmez.
+Bilinen sınırı: boşluk doldurmuyor, sonuç biraz kötümser. Tam optimum NP-zor; Monte Carlo'nun her
+turunda çözmek gerçekçi değil, bu yüzden öncelik kuralı kullandım.
+
+**1b. "Ortak risk neden ayrı bir kavram? İşlere zaten kötümser tahmin girilmiyor mu?"**
+Kötümser tahminler bağımsız çekilir; bir işin kötü günü diğerinin iyi günüyle dengelenir. Ama
+"tedarikçi gecikti" gibi bir olay iki işi aynı anda geciktirir; dengeleme olmaz. Bunu bağımsız
+tahminlerle temsil edersen kuyruk riski (%95) olduğundan düşük çıkar. Risk tek bir rastgele çekilişle
+bütün etkilenen işlere aynı gecikmeyi ekliyor.
 
 **2. "Klasik PERT ile Monte Carlo neden farklı?"**
 Klasik PERT ortalamalarla tek bir kritik yol seçer ve diğer kolları yok sayar. Paralel kollardan biri
@@ -431,6 +490,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2026-11-30 | 0.2.0 | Güncellik Radarı: kaynak kısıtı (iki geçişli seri zamanlama), tatil takvimi, ortak risk; web ayar kartı ve risk etkisi tablosu; MCP proje şemasına `tatiller`, `kaynakKisiti`, `riskler`; 10 yeni test |
 | 2026-11-16 | — | Kapsam dokümanı (Claude Docs) |
 | 2026-11-28 | 0.1.1 | Excel çıktısında sayı biçimi: tam sayılar binlik ayraçlı (Tur sayısı 10.000), ondalıklar `#,##0.0`; Windows Excel testi |
 | 2026-11-27 | 0.1.0 | Kullanıcı gözüyle inceleme: veri tarihi, yöneticiye tek cümle, senaryo düğmesi, Excel türü içerikten, telefon düzeni |

@@ -80,8 +80,11 @@ B %36, C %64; duyarlılık D 0,71. Senaryo (D 6/8/12) %85'i 23,4'e çeker. Hepsi
 
 ## Sınırlar
 
-Sonuç girilen tahminler kadar iyidir. İşler bağımsız varsayılır; kaynak kısıtı yoktur (aynı sorumluya
-çakışan işler uyarı verir); takvim yalnız hafta sonlarını atlar. Biten işlerdeki tahmin sapması
+Sonuç girilen tahminler kadar iyidir. İş süreleri bağımsız çekilir; birden çok işi birlikte geciktiren
+olaylar **ortak risk** olarak girilir. **Kaynak kısıtı** isteğe bağlıdır: açıkken aynı sorumlunun işleri
+kritikliğe göre sıraya girer (boşluk doldurma yok, sonuç biraz kötümser olabilir); kapalıyken çakışan
+işler uyarı verir. Takvim hafta sonlarını ve projeye girilen **tatil** günlerini atlar; dinî bayramlar
+elle eklenir. Biten işlerdeki tahmin sapması
 gösterilir ama tahminler henüz düzeltilmez: kalibrasyon V2'de, Domino görünümü V3'te.
 
 ## Güvenlik

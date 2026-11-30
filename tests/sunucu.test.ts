@@ -119,6 +119,27 @@ test('MCP: proje_yukle (CSV) → senaryo → güncelle; hatalar kullanıcıya a�
   assert.equal(kayitlar.filter((k) => k.includes('MCP hatası')).length, 0, kayitlar.join('\n'));
 });
 
+test('MCP: tatil, kaynak kısıtı ve ortak risk proje nesnesiyle geçer', async () => {
+  const c = await istemci();
+  const is = (kod: string, gun: number, onculler: string[] = [], sorumlu?: string) => ({ kod, ad: kod, iyimser: gun, olasi: gun, kotumser: gun, onculler, sorumlu });
+  const proje = {
+    ad: 'V2',
+    baslangic: '2026-12-28',
+    isler: [is('A', 5, [], 'Ece'), is('B', 3, [], 'Ece'), is('C', 1, ['A', 'B'])],
+    tatiller: ['2027-01-01'],
+    kaynakKisiti: true,
+    riskler: [{ kod: 'R1', ad: 'Tedarikçi', olasilik: 1, iyimser: 2, olasi: 2, kotumser: 2, isler: ['C'] }],
+  };
+  const r: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { proje, tur: 1000 } });
+  const s = r.structuredContent;
+  assert.equal(s.p50.gun, 11); // A ve B sırayla 8 gün + C 1 gün + risk 2 gün
+  assert.equal(s.p50.tarih, '2027-01-12'); // 1 Ocak tatil, 11. iş günü
+  assert.equal(s.kaynakKisiti, true);
+  assert.equal(s.ortakRiskler[0].gerceklesme, 1);
+  assert.match(s.birim, /tatil/);
+  await c.close();
+});
+
 test('MCP hız sınırı (429)', async () => {
   const baslik = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
   const govde = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });

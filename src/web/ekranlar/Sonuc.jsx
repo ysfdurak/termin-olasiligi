@@ -106,6 +106,17 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
           ))}
         </div>
         {s.gecenGun !== undefined && <p className="soluk kucuk">{t('veri_tarihi_not', { tarih: tarih(proje.durumTarihi, dil), n: s.gecenGun })}</p>}
+        {(s.kaynakKisiti || proje.tatiller?.length || s.riskler) && (
+          <p className="soluk kucuk hesap-kapsam">
+            {[
+              s.kaynakKisiti && t('kapsam_kaynak'),
+              proje.tatiller?.length && t('kapsam_tatil', { n: proje.tatiller.length }),
+              s.riskler && t('kapsam_risk', { n: s.riskler.length }),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
         <div className="ozet-cumle">
           <span className="ozet-etiket">{t('ozet_baslik')}</span>
           <p>{ozetCumle}</p>
@@ -183,6 +194,39 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
           <Bulgular bulgular={uyarilar} baslik={t('uyarilar')} />
         </section>
       </div>
+
+      {s.riskler && (
+        <section className="kart">
+          <h2>{t('risk_sonuc_baslik')}</h2>
+          <p className="soluk kucuk">{t('risk_sonuc_alt')}</p>
+          <table className="tablo dar">
+            <thead>
+              <tr>
+                <th>{t('risk_sut_ad')}</th>
+                <th className="sayi">{t('risk_sut_gerceklesme')}</th>
+                <th className="sayi">{t('risk_sut_gecikme')}</th>
+                <th className="sayi">{t('risk_sut_etki')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...s.riskler]
+                .sort((a, b) => b.etki * b.gerceklesme - a.etki * a.gerceklesme)
+                .map((r) => (
+                  <tr key={r.kod}>
+                    <td>
+                      <span className="kod-rozet">{r.kod}</span> {r.ad}
+                    </td>
+                    <td className="sayi">{yuzde(r.gerceklesme, dil)}</td>
+                    <td className="sayi">{t('is_gunu', { n: sayi(r.ortalamaGecikme, dil) })}</td>
+                    <td className="sayi">
+                      <b>{t('is_gunu', { n: sayi(r.etki, dil) })}</b>
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       {sapma.toplam && (
         <section className="kart">

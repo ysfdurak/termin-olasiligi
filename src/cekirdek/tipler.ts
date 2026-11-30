@@ -35,6 +35,32 @@ export interface Proje {
   durumTarihi?: string;
   aciklama?: string;
   isler: Is[];
+  /** Tatil ve kapalı günler (YYYY-MM-DD). Hafta sonu gibi iş günü sayılmaz. */
+  tatiller?: string[];
+  /**
+   * Kaynak kısıtı: açıksa aynı sorumlunun işleri aynı anda yürümez; sırayı kritikliğe göre araç verir.
+   * Kapalıysa (varsayılan) sorumlu yalnız uyarı için kullanılır.
+   */
+  kaynakKisiti?: boolean;
+  /** Birden çok işi aynı anda geciktirebilen ortak riskler (ör. "tedarikçi gecikir"). */
+  riskler?: Risk[];
+}
+
+/**
+ * Ortak risk: her turda `olasilik` ile gerçekleşir; gerçekleşirse aynı gecikme (üç noktalı tahminden
+ * bir kez çekilir) listelenen her işin süresine eklenir. Bu yüzden işler birlikte kayar.
+ */
+export interface Risk {
+  kod: string;
+  ad: string;
+  /** Gerçekleşme olasılığı, 0–1. */
+  olasilik: number;
+  /** Gecikme (iş günü), üç noktalı tahmin. */
+  iyimser: number;
+  olasi: number;
+  kotumser: number;
+  /** Etkilenen işlerin kodları. */
+  isler: string[];
 }
 
 /** Doğrulama bulgusu. Metin değil kod döner; arayüz ve MCP kendi dilinde yazar. */
@@ -59,7 +85,14 @@ export interface Bulgu {
     | 'kopuk'
     | 'cakisan_sorumlu'
     | 'tarih_bicim'
-    | 'plan_once';
+    | 'plan_once'
+    | 'tatil_bicim'
+    | 'cok_tatil'
+    | 'cok_risk'
+    | 'risk_kod'
+    | 'risk_olasilik'
+    | 'risk_sure'
+    | 'risk_is';
   isler?: string[];
   deger?: string;
 }
@@ -73,6 +106,17 @@ export interface IsSonucu {
   duyarlilik: number;
   ortalama: number;
   sabit: boolean;
+}
+
+export interface RiskSonucu {
+  kod: string;
+  ad: string;
+  /** Turların ne kadarında gerçekleşti (0–1). */
+  gerceklesme: number;
+  /** Gerçekleştiği turlarda proje süresi, gerçekleşmediği turlara göre ortalama kaç iş günü uzun. */
+  etki: number;
+  /** Gerçekleştiği turlarda ortalama gecikme (iş günü), işlere eklenen. */
+  ortalamaGecikme: number;
 }
 
 export interface TekTur {
@@ -112,6 +156,10 @@ export interface Sonuc {
   ornekTur: TekTur;
   /** Veri tarihine kadar geçen iş günü (verilmişse). */
   gecenGun?: number;
+  /** Kaynak kısıtıyla mı hesaplandı. */
+  kaynakKisiti?: boolean;
+  /** Ortak risklerin turlardaki etkisi (risk varsa). */
+  riskler?: RiskSonucu[];
   sureMs: number;
 }
 

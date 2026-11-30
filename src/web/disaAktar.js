@@ -11,7 +11,7 @@ export function sonucSayfalari(p, s, dil) {
   const b = B[dil] || B.tr;
   const tr = dil !== 'en';
   const gunH = (gun) => ({ v: Math.round(gun * 10) / 10, ondalik: true }); // iş günü sütunu hep bir ondalıklı
-  const satir = (ad, gun, olas) => [ad, gunH(gun), bitisTarihi(p.baslangic, gun), olas ?? ''];
+  const satir = (ad, gun, olas) => [ad, gunH(gun), bitisTarihi(p.baslangic, gun, p.tatiller), olas ?? ''];
   const ozet = [
     [b.olcu, b.deger, b.tarih, b.olasilik],
     [tr ? 'Proje' : 'Project', p.ad, '', ''],
@@ -26,7 +26,7 @@ export function sonucSayfalari(p, s, dil) {
   ozet.push([tr ? 'Tur sayısı / tohum' : 'Runs / seed', s.tur, String(s.tohum), '']);
   const kr = Object.fromEntries(s.isler.map((x) => [x.kod, x]));
   const isler = [[...SABLON_BASLIKLARI, b.kritiklik, b.duyarlilik], ...projedenSatirlar(p).map((r) => [...r, kr[r[0]]?.kritiklik ?? '', Math.round((kr[r[0]]?.duyarlilik ?? 0) * 100) / 100])];
-  const egri = [[b.deger, b.tarih, b.olasilik], ...s.egri.filter((_, i) => i % 5 === 0).map(([g, o]) => [gunH(g), bitisTarihi(p.baslangic, g), o])];
+  const egri = [[b.deger, b.tarih, b.olasilik], ...s.egri.filter((_, i) => i % 5 === 0).map(([g, o]) => [gunH(g), bitisTarihi(p.baslangic, g, p.tatiller), o])];
   return [
     { ad: b.ozet, satirlar: ozet, genislik: [38, 16, 14, 12], yuzde: [3] },
     { ad: b.isler, satirlar: isler, genislik: [8, 40, 12, 12, 12, 12, 18, 14, 10, 14, 11, 11], yuzde: [10] },

@@ -58,6 +58,23 @@ export function projeTemizle(p, yeniKimlik) {
   if (p.planTarihi && tarihGecerli(String(p.planTarihi))) temiz.planTarihi = String(p.planTarihi);
   if (p.durumTarihi && tarihGecerli(String(p.durumTarihi))) temiz.durumTarihi = String(p.durumTarihi);
   if (p.aciklama) temiz.aciklama = metin(p.aciklama, 400);
+  if (Array.isArray(p.tatiller)) {
+    const t = [...new Set(p.tatiller.slice(0, SINIR.tatil).map(String).filter(tarihGecerli))].sort();
+    if (t.length) temiz.tatiller = t;
+  }
+  if (p.kaynakKisiti === true) temiz.kaynakKisiti = true;
+  if (Array.isArray(p.riskler)) {
+    const r = p.riskler.slice(0, SINIR.risk).filter((x) => x && typeof x === 'object').map((x) => ({
+      kod: metin(x.kod, 20),
+      ad: metin(x.ad, SINIR.adUzunluk),
+      olasilik: sayiMi(x.olasilik),
+      iyimser: sayiMi(x.iyimser),
+      olasi: sayiMi(x.olasi),
+      kotumser: sayiMi(x.kotumser),
+      isler: Array.isArray(x.isler) ? x.isler.slice(0, SINIR.is).map((o) => metin(o, 20)) : [],
+    }));
+    if (r.length) temiz.riskler = r;
+  }
   return temiz;
 }
 

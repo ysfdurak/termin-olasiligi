@@ -1,7 +1,7 @@
 // İş ağı: doğrulama, sıralama (topolojik), kritik yol.
 import type { Bulgu, Is, Proje } from './tipler.ts';
 
-export const SINIR = { is: 500, oncul: 30, sure: 5000, kodUzunluk: 20, adUzunluk: 120 } as const;
+export const SINIR = { is: 500, oncul: 30, sure: 5000, kodUzunluk: 20, adUzunluk: 120, tatil: 400, risk: 30 } as const;
 const KOD_BICIM = /^[\p{L}\p{N}._-]{1,20}$/u;
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -40,6 +40,12 @@ export function dogrula(p: Proje): Bulgu[] {
     else if (p.baslangic && tarihGecerli(p.baslangic) && p.planTarihi < p.baslangic) b.push({ seviye: 'hata', kod: 'plan_once' });
   }
   if (p.durumTarihi && (!tarihGecerli(p.durumTarihi) || (tarihGecerli(p.baslangic) && p.durumTarihi < p.baslangic))) b.push({ seviye: 'hata', kod: 'tarih_bicim', deger: 'durumTarihi' });
+  const tatiller = Array.isArray(p.tatiller) ? p.tatiller : [];
+  if (tatiller.length > SINIR.tatil) b.push({ seviye: 'hata', kod: 'cok_tatil', deger: String(SINIR.tatil) });
+  else {
+    const kotu = tatiller.find((t) => typeof t !== 'string' || !tarihGecerli(t));
+    if (kotu !== undefined) b.push({ seviye: 'hata', kod: 'tatil_bicim', deger: String(kotu).slice(0, 20) });
+  }
 
   const kodlar = new Map<string, number>();
   for (const is of isler) {
@@ -78,6 +84,7 @@ export function dogrula(p: Proje): Bulgu[] {
       else if (!kodlar.has(o)) b.push({ seviye: 'hata', kod: 'bilinmeyen_oncul', isler: [kod], deger: String(o).slice(0, 30) });
     }
   }
+  riskDenetle(p, kodlar, b);
   if (b.some((x) => x.seviye === 'hata')) return b;
 
   const sira = siraBul(isler);
@@ -94,7 +101,9 @@ export function dogrula(p: Proje): Bulgu[] {
     if (kopuk.length) b.push({ seviye: 'uyari', kod: 'kopuk', isler: kopuk });
   }
 
-  // Aynı sorumluya paralel yürüyebilen iki iş verilmişse: V1 kaynak kısıtı modellemez, bunu söyler.
+  // Aynı sorumluya paralel yürüyebilen iki iş verilmişse ve kaynak kısıtı kapalıysa bunu söyler.
+  // Kaynak kısıtı açıksa araç bu işleri zaten sıraya koyar; uyarıya gerek yok.
+  if (p.kaynakKisiti) return b;
   const atalar = ataKumeleri(isler, sira.sira);
   const sorumluya = new Map<string, Is[]>();
   for (const is of isler) {
@@ -113,6 +122,36 @@ export function dogrula(p: Proje): Bulgu[] {
     }
   }
   return b;
+}
+
+/** Ortak risklerin denetimi: kod, olasılık, üç noktalı gecikme ve etkilenen işler. */
+function riskDenetle(p: Proje, kodlar: Map<string, number>, b: Bulgu[]): void {
+  const riskler = Array.isArray(p.riskler) ? p.riskler : [];
+  if (!riskler.length) return;
+  if (riskler.length > SINIR.risk) {
+    b.push({ seviye: 'hata', kod: 'cok_risk', deger: String(SINIR.risk) });
+    return;
+  }
+  const gorulen = new Set<string>();
+  for (const r of riskler) {
+    const kod = String(r?.kod ?? '').trim();
+    if (!kod || !KOD_BICIM.test(kod) || gorulen.has(kod)) {
+      b.push({ seviye: 'hata', kod: 'risk_kod', isler: [kod.slice(0, 30)] });
+      continue;
+    }
+    gorulen.add(kod);
+    if (typeof r.olasilik !== 'number' || !(r.olasilik >= 0 && r.olasilik <= 1)) b.push({ seviye: 'hata', kod: 'risk_olasilik', isler: [kod] });
+    const u = [r.iyimser, r.olasi, r.kotumser];
+    if (u.some((x) => typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > SINIR.sure) || !(r.iyimser <= r.olasi && r.olasi <= r.kotumser)) {
+      b.push({ seviye: 'hata', kod: 'risk_sure', isler: [kod] });
+    }
+    const il = Array.isArray(r.isler) ? r.isler : [];
+    if (!il.length || il.length > SINIR.is) b.push({ seviye: 'hata', kod: 'risk_is', isler: [kod], deger: '' });
+    else {
+      const yok = il.find((x) => !kodlar.has(x));
+      if (yok !== undefined) b.push({ seviye: 'hata', kod: 'risk_is', isler: [kod], deger: String(yok).slice(0, 30) });
+    }
+  }
 }
 
 export function hataVar(b: Bulgu[]): boolean {
@@ -166,9 +205,14 @@ export interface Ag {
   /** Veri tarihi sınırı: bitmemiş iş bu günden önce başlayamaz (bekliyor) ya da bitemez (devam). */
   basAlt: Float64Array;
   bitAlt: Float64Array;
+  /** Kaynak kısıtı açıksa işin sorumlusunun sırası, yoksa −1. Biten işler kaynak tutmaz. */
+  kaynak: Int32Array;
+  kaynakSayisi: number;
+  /** İşin topolojik sıradaki yeri (eşitlik bozmak için). */
+  sirada: Int32Array;
 }
 
-export function agKur(isler: Is[], gecenGun = 0): Ag {
+export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false): Ag {
   const n = isler.length;
   const indeks = new Map(isler.map((is, i) => [is.kod, i]));
   const { sira, tamam } = siraBul(isler);
@@ -193,7 +237,103 @@ export function agKur(isler: Is[], gecenGun = 0): Ag {
     b[i] = z;
     sabit[i] = z - x <= 0 ? 1 : 0;
   });
-  return { n, kod: isler.map((x) => x.kod), ad: isler.map((x) => x.ad), sira, oncul, ardil, a, m, b, sabit, basAlt, bitAlt };
+  const kaynak = new Int32Array(n).fill(-1);
+  const kaynakNo = new Map<string, number>();
+  if (kaynakKisiti) {
+    isler.forEach((is, i) => {
+      const s = (is.sorumlu || '').trim().toLocaleLowerCase('tr');
+      if (!s || bittiMi(is)) return;
+      if (!kaynakNo.has(s)) kaynakNo.set(s, kaynakNo.size);
+      kaynak[i] = kaynakNo.get(s)!;
+    });
+  }
+  const sirada = new Int32Array(n);
+  sira.forEach((i, k) => (sirada[i] = k));
+  return { n, kod: isler.map((x) => x.kod), ad: isler.map((x) => x.ad), sira, oncul, ardil, a, m, b, sabit, basAlt, bitAlt, kaynak, kaynakSayisi: kaynakNo.size, sirada };
+}
+
+/** Kaynak kısıtlı geçiş için her turda yeniden kullanılan diziler (döngüde bellek ayırmamak için). */
+export interface KaynakTampon {
+  lf0: Float64Array;
+  es0: Float64Array;
+  liste: Int32Array;
+  serbest: Float64Array;
+  sonIs: Int32Array;
+  onceki: Int32Array;
+  sonraki: Int32Array;
+}
+
+/** Kaynak kısıtı yoksa (ya da hiçbir işin sorumlusu yoksa) null döner; o zaman düz `gecis` kullanılır. */
+export function kaynakTamponu(ag: Ag): KaynakTampon | null {
+  if (!ag.kaynakSayisi) return null;
+  return {
+    lf0: new Float64Array(ag.n),
+    es0: new Float64Array(ag.n),
+    liste: new Int32Array(ag.n),
+    serbest: new Float64Array(ag.kaynakSayisi),
+    sonIs: new Int32Array(ag.kaynakSayisi),
+    onceki: new Int32Array(ag.n),
+    sonraki: new Int32Array(ag.n),
+  };
+}
+
+/**
+ * Kaynak kısıtlı geçiş (iki geçişli, kritikliğe duyarlı seri zamanlama):
+ * 1. Kaynak yokmuş gibi ağ hesaplanır; her işin en geç bitişi (LF) önceliği verir: LF'si küçük iş daha kritiktir.
+ * 2. İşler (LF, en erken başlangıç, topolojik sıra) düzeninde tek tek yerleştirilir. Bu düzen bağımlılıklara uyar:
+ *    öncülün LF'si ardılınkinden büyük olamaz. İş, öncülleri bittiğinde VE sorumlusu boşaldığında başlar.
+ *    Sorumlu boşluk doldurmaz (önceki bir boşluğa sonraki iş sıkıştırılmaz); bu, tahmini biraz kötümser yapar.
+ * 3. Geri geçişte aynı sorumludaki sonraki iş de ardıl sayılır; böylece kritik zincir kaynak beklemesini de gösterir.
+ * Proje süresini döner. `t.onceki[i]` işin sorumlusunda kendinden önce yapılan iş (yoksa −1).
+ */
+export function gecisKaynakli(ag: Ag, sure: Float64Array, es: Float64Array, ef: Float64Array, lf: Float64Array, kritik: Uint8Array, t: KaynakTampon): number {
+  gecis(ag, sure, t.es0, ef, t.lf0, kritik);
+  const L = t.liste;
+  for (let i = 0; i < ag.n; i++) L[i] = i;
+  const lf0 = t.lf0;
+  const es0 = t.es0;
+  const sr = ag.sirada;
+  L.sort((x, y) => lf0[x] - lf0[y] || es0[x] - es0[y] || sr[x] - sr[y]);
+  t.serbest.fill(0);
+  t.sonIs.fill(-1);
+  t.onceki.fill(-1);
+  t.sonraki.fill(-1);
+  let toplam = 0;
+  for (let k = 0; k < ag.n; k++) {
+    const i = L[k];
+    let bas = ag.basAlt[i];
+    for (const o of ag.oncul[i]) if (ef[o] > bas) bas = ef[o];
+    const r = ag.kaynak[i];
+    if (r >= 0) {
+      if (t.serbest[r] > bas) bas = t.serbest[r];
+      const once = t.sonIs[r];
+      t.onceki[i] = once;
+      if (once >= 0) t.sonraki[once] = i;
+    }
+    es[i] = bas;
+    ef[i] = Math.max(bas + sure[i], ag.bitAlt[i]);
+    if (r >= 0) {
+      t.serbest[r] = ef[i];
+      t.sonIs[r] = i;
+    }
+    if (ef[i] > toplam) toplam = ef[i];
+  }
+  for (let k = ag.n - 1; k >= 0; k--) {
+    const i = L[k];
+    let son = toplam;
+    for (const s of ag.ardil[i]) {
+      const ls = lf[s] - (ef[s] - es[s]);
+      if (ls < son) son = ls;
+    }
+    const s2 = t.sonraki[i];
+    if (s2 >= 0) {
+      const ls = lf[s2] - (ef[s2] - es[s2]);
+      if (ls < son) son = ls;
+    }
+    lf[i] = son;
+    kritik[i] = son - ef[i] <= 1e-9 * (1 + toplam) ? 1 : 0;
+  }
+  return toplam;
 }
 
 /**
@@ -222,17 +362,28 @@ export function gecis(ag: Ag, sure: Float64Array, es: Float64Array, ef: Float64A
   return toplam;
 }
 
-/** Kritik işlerden başlangıçtan sona tek bir yol seçer (gösterim için). */
-export function kritikYol(ag: Ag, ef: Float64Array, kritik: Uint8Array, es: Float64Array): number[] {
+/**
+ * Kritik işlerden başlangıçtan sona tek bir yol seçer (gösterim için).
+ * Kaynak kısıtlı turda `t` verilir: aynı sorumludaki önceki/sonraki iş de zincirin halkası sayılır.
+ */
+export function kritikYol(ag: Ag, ef: Float64Array, kritik: Uint8Array, es: Float64Array, t?: KaynakTampon | null): number[] {
+  const ardilKritik = (i: number) => ag.ardil[i].some((s) => kritik[s]) || (!!t && t.sonraki[i] >= 0 && kritik[t.sonraki[i]] === 1);
   let son = -1;
-  for (let i = 0; i < ag.n; i++) if (kritik[i] && !ag.ardil[i].some((s) => kritik[s]) && (son < 0 || ef[i] > ef[son])) son = i;
+  for (let i = 0; i < ag.n; i++) if (kritik[i] && !ardilKritik(i) && (son < 0 || ef[i] > ef[son])) son = i;
   const yol: number[] = [];
+  const gorulen = new Uint8Array(ag.n);
   let i = son;
-  while (i >= 0) {
+  while (i >= 0 && !gorulen[i]) {
+    gorulen[i] = 1;
     yol.push(i);
     const bas = es[i];
+    const esik = 1e-9 * (1 + ef[i]);
     let sonraki = -1;
-    for (const o of ag.oncul[i]) if (kritik[o] && Math.abs(ef[o] - bas) <= 1e-9 * (1 + ef[i])) sonraki = o;
+    for (const o of ag.oncul[i]) if (kritik[o] && Math.abs(ef[o] - bas) <= esik) sonraki = o;
+    if (sonraki < 0 && t) {
+      const o = t.onceki[i];
+      if (o >= 0 && kritik[o] && Math.abs(ef[o] - bas) <= esik) sonraki = o;
+    }
     i = sonraki;
   }
   return yol.reverse();

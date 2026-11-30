@@ -254,3 +254,12 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
   .kart { box-shadow: none; break-inside: avoid; }
   main { padding: 0; }
 }
+
+/* V2: takvim, kaynak ve ortak riskler */
+.ayarlar h3 { margin-top: 1.1rem; }
+.secim { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; }
+.secim input { width: 1.1rem; height: 1.1rem; }
+.tatil-satir { display: grid; grid-template-columns: minmax(0, 14rem) 1fr; gap: 0.8rem; align-items: start; }
+.tatil-alan textarea { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 0.4rem 0.5rem; border: 1px solid var(--cizgi); border-radius: 6px; resize: vertical; }
+.hesap-kapsam { margin-top: 0.4rem; }
+@media (max-width: 640px) { .tatil-satir { grid-template-columns: 1fr; } }

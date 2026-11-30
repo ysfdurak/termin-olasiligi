@@ -201,3 +201,108 @@ test('Performans: 10.000 tur 17 işte 1 saniyenin altında', () => {
   assert.equal(s.egri.length, 101);
   assert.equal(s.histogram.reduce((t, h) => t + h[2], 0), 10000);
 });
+
+// ---- V2 (Güncellik Radarı 30.11.2026): tatil takvimi, kaynak kısıtı, ortak risk ----
+
+const sabitIs = (kod: string, gun: number, onculler: string[] = [], sorumlu?: string) => ({ kod, ad: kod, iyimser: gun, olasi: gun, kotumser: gun, onculler, sorumlu });
+const projeYap = (isler: ReturnType<typeof sabitIs>[], ek: Partial<Proje> = {}): Proje => ({ id: 'v2', ad: 'v2', baslangic: '2026-11-30', isler, ...ek });
+
+test('Takvim: tatil günü iş günü sayılmaz; tatilsiz davranış aynı', () => {
+  const t = ['2027-01-01']; // cuma
+  assert.equal(bitisTarihi('2026-12-28', 5), '2027-01-01');
+  assert.equal(bitisTarihi('2026-12-28', 5, t), '2027-01-04');
+  assert.equal(isGunuSay('2026-12-28', '2027-01-04', t), 5);
+  assert.equal(isGunuSay('2026-12-28', '2027-01-04'), 6);
+  assert.equal(bitisTarihi('2027-01-01', 1, t), '2027-01-04'); // tatilde başlayan iş sonraki iş gününe kayar
+  assert.equal(isGunuSay('2026-12-28', '2027-01-03', ['2027-01-02']), 5); // hafta sonuna düşen tatil iki kez düşülmez
+  for (const g of [1, 4, 5, 6, 23.5, 80]) assert.equal(isGunuSay('2026-12-28', bitisTarihi('2026-12-28', g, t), t), Math.ceil(g));
+});
+
+test('Takvim: plan tarihi tatillerle daha az iş günü verir', () => {
+  const p = projeYap([sabitIs('A', 5)], { baslangic: '2026-12-28', planTarihi: '2027-01-04' });
+  assert.equal(simuleEt(p, { tur: 1000 }).plan!.gun, 6);
+  assert.equal(simuleEt({ ...p, tatiller: ['2027-01-01'] }, { tur: 1000 }).plan!.gun, 5);
+});
+
+test('Kaynak kısıtı: aynı sorumlunun paralel işleri sıraya girer', () => {
+  const isler = [sabitIs('A', 5, [], 'Ece'), sabitIs('B', 3, [], 'Ece'), sabitIs('C', 1, ['A', 'B'])];
+  const kisitsiz = simuleEt(projeYap(isler), { tur: 1000 });
+  assert.equal(kisitsiz.p50, 6);
+  assert.ok(dogrula(projeYap(isler)).some((b) => b.kod === 'cakisan_sorumlu'));
+  const p = projeYap(isler, { kaynakKisiti: true });
+  assert.ok(!dogrula(p).some((b) => b.kod === 'cakisan_sorumlu'), 'kısıt açıkken uyarı gereksiz');
+  const s = simuleEt(p, { tur: 1000 });
+  assert.equal(s.p50, 9);
+  assert.equal(s.deterministik, 9);
+  assert.equal(s.kaynakKisiti, true);
+  assert.equal(s.pert.ortalama, 6, 'klasik PERT karşılaştırması bilerek kısıtsız');
+  assert.equal(s.isler.find((x) => x.kod === 'B')!.kritiklik, 1, 'kaynak beklemesi kritik zincire girer');
+});
+
+test('Kaynak kısıtı: önce kritik iş yapılır (en geç bitişe göre öncelik)', () => {
+  // A uzun bir zincirin başı (A → D), B'nin ardılı yok. Doğru sıra A, B: 10 gün. B önce yapılsaydı 12 gün.
+  const p = projeYap([sabitIs('B', 2, [], 'Can'), sabitIs('A', 5, [], 'Can'), sabitIs('D', 5, ['A'])], { kaynakKisiti: true });
+  const s = simuleEt(p, { tur: 500 });
+  assert.equal(s.p50, 10);
+  assert.deepEqual(s.ornekTur.kritikYol, ['A', 'D']);
+  assert.equal(s.ornekTur.baslangic.B, 5);
+});
+
+test('Kaynak kısıtı: sorumlusu olmayan ve biten işler kaynak tutmaz', () => {
+  const p = projeYap([sabitIs('A', 4, [], 'Ece'), sabitIs('B', 4), sabitIs('C', 4, [], 'Ece')], { kaynakKisiti: true });
+  assert.equal(simuleEt(p, { tur: 500 }).p50, 8);
+  const bitti = { ...p, isler: [{ ...p.isler[0], durum: 'bitti' as const, gerceklesen: 4 }, p.isler[1], p.isler[2]] };
+  assert.equal(simuleEt(bitti, { tur: 500 }).p50, 4);
+});
+
+test('Ortak risk: gerçekleşince etkilenen işler birlikte kayar', () => {
+  const kesin = projeYap([sabitIs('A', 10)], { riskler: [{ kod: 'R1', ad: 'Tedarikçi', olasilik: 1, iyimser: 3, olasi: 3, kotumser: 3, isler: ['A'] }] });
+  const s1 = simuleEt(kesin, { tur: 1000 });
+  assert.equal(s1.p50, 13);
+  assert.equal(s1.riskler![0].gerceklesme, 1);
+  assert.equal(s1.deterministik, 10, 'klasik plan riski görmez');
+
+  // İki paralel iş, aynı risk ikisini de 4 gün geciktirir: proje ya 10 ya 14 gün (bağımsız olsaydı arada değerler de olurdu).
+  const p = projeYap([sabitIs('A', 10), sabitIs('B', 10), sabitIs('C', 0, ['A', 'B'])], {
+    riskler: [{ kod: 'R1', ad: 'Tedarikçi', olasilik: 0.5, iyimser: 4, olasi: 4, kotumser: 4, isler: ['A', 'B'] }],
+  });
+  const s = simuleEt(p, { tur: 20000, tohum: 7 });
+  assert.ok(s.enKisa === 10 && s.enUzun === 14);
+  yakin(s.ortalama, 12, 0.1, 'ortalama');
+  yakin(s.riskler![0].gerceklesme, 0.5, 0.02, 'gerçekleşme');
+  yakin(s.riskler![0].etki, 4, 1e-9, 'etki');
+  yakin(s.riskler![0].ortalamaGecikme, 4, 1e-9, 'gecikme');
+});
+
+test('Ortak risk ve tatil yoksa sonuç birebir aynı (rastgele akış değişmez)', () => {
+  const a = simuleEt(YONTEM, { tur: 5000, tohum: 3 });
+  const b = simuleEt({ ...YONTEM, riskler: [], tatiller: [], kaynakKisiti: false }, { tur: 5000, tohum: 3 });
+  assert.equal(a.p85, b.p85);
+  assert.equal(a.ortalama, b.ortalama);
+  assert.equal(b.riskler, undefined);
+});
+
+test('V2 doğrulama: tatil biçimi, risk olasılığı, sırası ve bilinmeyen iş', () => {
+  const p = projeYap([sabitIs('A', 2)]);
+  assert.ok(dogrula({ ...p, tatiller: ['2027-02-30'] }).some((b) => b.kod === 'tatil_bicim'));
+  const r = { kod: 'R1', ad: 'r', olasilik: 0.3, iyimser: 1, olasi: 2, kotumser: 3, isler: ['A'] };
+  assert.ok(!hataVar(dogrula({ ...p, riskler: [r] })));
+  assert.ok(dogrula({ ...p, riskler: [{ ...r, olasilik: 1.5 }] }).some((b) => b.kod === 'risk_olasilik'));
+  assert.ok(dogrula({ ...p, riskler: [{ ...r, iyimser: 5 }] }).some((b) => b.kod === 'risk_sure'));
+  assert.ok(dogrula({ ...p, riskler: [{ ...r, isler: ['X'] }] }).some((b) => b.kod === 'risk_is' && b.deger === 'X'));
+  assert.ok(dogrula({ ...p, riskler: [{ ...r, isler: [] }] }).some((b) => b.kod === 'risk_is'));
+  assert.ok(dogrula({ ...p, riskler: [r, r] }).some((b) => b.kod === 'risk_kod'));
+});
+
+test('Performans: kaynak kısıtı ve riskle 10.000 tur 17 işte 1,5 saniyenin altında', () => {
+  const kisiler = ['Ece', 'Can', 'Selin'];
+  const p: Proje = {
+    ...PANEL,
+    kaynakKisiti: true,
+    isler: PANEL.isler.map((x, i) => ({ ...x, sorumlu: kisiler[i % 3] })),
+    riskler: [{ kod: 'R1', ad: 'r', olasilik: 0.3, iyimser: 1, olasi: 2, kotumser: 5, isler: PANEL.isler.slice(0, 5).map((x) => x.kod) }],
+  };
+  const s = simuleEt(p, { tur: 10000 });
+  assert.ok(s.sureMs < 1500, `${s.sureMs} ms`);
+  assert.ok(s.p50 >= simuleEt(PANEL, { tur: 10000 }).p50 - 1e-9, 'kısıt ve risk süreyi kısaltamaz');
+});
