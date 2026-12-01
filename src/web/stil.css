@@ -263,3 +263,6 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
 .tatil-alan textarea { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 0.4rem 0.5rem; border: 1px solid var(--cizgi); border-radius: 6px; resize: vertical; }
 .hesap-kapsam { margin-top: 0.4rem; }
 @media (max-width: 640px) { .tatil-satir { grid-template-columns: 1fr; } }
+
+/* Kalibrasyon uyarısı (GH-034) */
+.uyari-metin { background: var(--sari-z); color: #6b4700; padding: 8px 10px; border-radius: 6px; }
