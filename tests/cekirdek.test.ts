@@ -306,3 +306,19 @@ test('Performans: kaynak kısıtı ve riskle 10.000 tur 17 işte 1,5 saniyenin a
   assert.ok(s.sureMs < 1500, `${s.sureMs} ms`);
   assert.ok(s.p50 >= simuleEt(PANEL, { tur: 10000 }).p50 - 1e-9, 'kısıt ve risk süreyi kısaltamaz');
 });
+
+test('GH-034 kalibrasyon göstergesi: aralık içi oran, üstüne taşan, az veri ve dar aralık yorumu', async () => {
+  const { tahminSapmasi, kalibrasyonYorumu } = await import('../src/cekirdek/sapma.ts');
+  const is = (kod: string, g: number) => ({ kod, ad: kod, iyimser: 2, olasi: 3, kotumser: 5, durum: 'bitti', gerceklesen: g, kategori: 'Yazılım', bagimli: [] }) as any;
+  const az = tahminSapmasi({ isler: [is('A', 3), is('B', 4)] } as any);
+  assert.equal(kalibrasyonYorumu(az.toplam).durum, 'az-veri');
+  // 10 iş: 6'sı aralıkta, 4'ü kötümseri (5) aştı → dar
+  const dar = tahminSapmasi({ isler: [3, 4, 2, 5, 3, 4, 7, 8, 6, 9].map((g, i) => is('D' + i, g)) } as any);
+  assert.equal(dar.toplam!.aralikIcinde, 0.6);
+  assert.equal(dar.toplam!.ustuneTasan, 0.4);
+  assert.equal(kalibrasyonYorumu(dar.toplam).durum, 'dar');
+  // 10 iş, hepsi aralıkta → iyi
+  const iyi = tahminSapmasi({ isler: [3, 4, 2, 5, 3, 4, 3, 2.5, 4.5, 3].map((g, i) => is('I' + i, g)) } as any);
+  assert.equal(iyi.toplam!.aralikIcinde, 1);
+  assert.equal(kalibrasyonYorumu(iyi.toplam).durum, 'iyi');
+});

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { tahminSapmasi, KALIBRASYON_ESIGI } from '../../cekirdek/sapma.ts';
+import { tahminSapmasi, kalibrasyonYorumu, KALIBRASYON_ESIGI } from '../../cekirdek/sapma.ts';
 import { csvYaz, SABLON_BASLIKLARI, projedenSatirlar } from '../../cekirdek/ice-aktar.ts';
 import { bulguMetni } from '../../cekirdek/metin.ts';
 import { useDil } from '../i18n.js';
@@ -238,12 +238,21 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
               yon: sapma.toplam.oran >= 1 ? t('sapma_uzun') : t('sapma_kisa'),
             })}
           </p>
+          {(() => {
+            // GH-034: kalibrasyon göstergesi — biten işlerin gerçek süresi tahmin aralığına düşüyor mu?
+            const k = kalibrasyonYorumu(sapma.toplam);
+            const metin = t(k.durum === 'az-veri' ? 'kalibrasyon_az' : k.durum === 'iyi' ? 'kalibrasyon_iyi' : 'kalibrasyon_dar', {
+              esik: KALIBRASYON_ESIGI, n: sapma.toplam.adet, ic: yuzde(sapma.toplam.aralikIcinde, dil), ust: yuzde(sapma.toplam.ustuneTasan, dil),
+            });
+            return <p className={k.durum === 'iyi' ? 'soluk' : 'uyari-metin'}>{metin}</p>;
+          })()}
           <table className="tablo dar">
             <thead>
               <tr>
                 <th>{t('sut_kategori')}</th>
                 <th className="sayi">{t('sut_adet')}</th>
                 <th className="sayi">{t('sut_oran')}</th>
+                <th className="sayi">{t('sut_aralik')}</th>
               </tr>
             </thead>
             <tbody>
@@ -252,6 +261,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
                   <td>{k.kategori}</td>
                   <td className="sayi">{k.adet}</td>
                   <td className="sayi">× {sayi(k.oran, dil, 2)}</td>
+                  <td className="sayi">{yuzde(k.aralikIcinde, dil)}</td>
                 </tr>
               ))}
             </tbody>

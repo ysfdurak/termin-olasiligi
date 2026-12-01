@@ -4,7 +4,7 @@ export { dogrula, hataVar, bittiMi, siraBul, SINIR, tarihGecerli } from './ag.ts
 export { simuleEt, deterministikPlan, klasikPert, yuzdelik, olasilik, VARSAYILAN_TUR, EN_COK_TUR } from './simulasyon.ts';
 export { senaryoDene, senaryoUygula } from './senaryo.ts';
 export type { Degisiklik, SenaryoSonucu } from './senaryo.ts';
-export { tahminSapmasi, KALIBRASYON_ESIGI } from './sapma.ts';
+export { tahminSapmasi, kalibrasyonYorumu, KALIBRASYON_ESIGI } from './sapma.ts';
 export { bitisTarihi, isGunuSay, ilkIsGunu, gecenIsGunu, bugun, sabitResmiTatiller } from './takvim.ts';
 export type { Tatil } from './takvim.ts';
 export { csvOku, csvYaz, csvHucre, satirlardanProje, projedenSatirlar, SABLON_BASLIKLARI, basliklariEsle, sayiOku, tarihOku } from './ice-aktar.ts';
