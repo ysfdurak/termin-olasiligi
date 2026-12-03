@@ -37,3 +37,15 @@ yeniden başlatır. Tekrar çalıştırmak güvenlidir (güncelleme de budur).
 - MCP (Claude bağlantısı) varsayılan **kapalı**; portföy demosunda `docker-compose.ortak.yml` açar (`MCP_ACIK: "1"`). Kurum kurulumunda açmak için `.env`'de `MCP_ACIK=1`, kapatmak için satırı sil, sonra betiği yeniden çalıştır.
 - Tek başına (ortak altyapı olmadan) kurulum: kök klasördeki `docker-compose.yml`, önüne kendi ters
   vekilin (HTTPS). Kurum içi kurulumda ölçüm yükleyicisi çalışmaz (yalnız termin.ysfdurak.com'da yüklenir).
+
+## Yapay zekâ bağlantısı (MCP) ve dışarıya giden veri
+
+MCP için ayrı bir "MCP'siz sürüm" yoktur: tek paket, bağlantı bir ayarla açılır. Kurum kurulumunda varsayılan **kapalıdır**;
+açma kararı kurumun BT'sinindir (yapay zekâ kullanım politikasına bakın).
+
+| Durum | Nasıl | Dışarıya ne gider |
+|---|---|---|
+| Kapalı (varsayılan) | Ayar yazılmaz | Hiçbir şey. `/mcp` 404 döner; yapay zekâ aracı sunucuya bağlanamaz. |
+| Açık | `MCP_ACIK=1` | Yalnız kurumun bağladığı yapay zekâ istemcisi (ör. Claude) bir araç çağırdığında, o aracın döndürdüğü kayıtlar o istemciye gider. Sunucu kendiliğinden hiçbir yere veri göndermez. Araç listesi: README → MCP. |
+
+Termin kalıcı veri tutmaz: MCP açıkken hesap, istemcinin gönderdiği proje verisiyle yapılır ve sonuç yalnız o istemciye döner. Kapalı kipin testi CI'da koşar (`/mcp` → 404). Portföy demosu (ysfdurak.com) bağlantıyı açık çalıştırır.
