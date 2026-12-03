@@ -34,6 +34,6 @@ yeniden başlatır. Tekrar çalıştırmak güvenlidir (güncelleme de budur).
 ## Notlar
 - Sınırlar: MCP IP başına dakikada 60 istek, en çok 20.000 tur; sayfa IP başına dakikada 600 istek;
   istek gövdesi 512 KB. `.env` ile değiştirilebilir.
-- MCP'yi kapatmak için `.env`'de `MCP_ACIK=0`, sonra betiği yeniden çalıştır.
+- MCP (Claude bağlantısı) varsayılan **kapalı**; portföy demosunda `docker-compose.ortak.yml` açar (`MCP_ACIK: "1"`). Kurum kurulumunda açmak için `.env`'de `MCP_ACIK=1`, kapatmak için satırı sil, sonra betiği yeniden çalıştır.
 - Tek başına (ortak altyapı olmadan) kurulum: kök klasördeki `docker-compose.yml`, önüne kendi ters
   vekilin (HTTPS). Kurum içi kurulumda ölçüm yükleyicisi çalışmaz (yalnız termin.ysfdurak.com'da yüklenir).

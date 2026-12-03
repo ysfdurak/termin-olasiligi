@@ -3,12 +3,13 @@
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { uygulama } from './uygulama.ts';
+import { mcpAcikMi } from './ayar.ts';
 
 const ortam = process.env;
 const port = Number(ortam.PORT || 8080);
 const isle = uygulama({
   dist: resolve(ortam.DIST || 'dist'),
-  mcpAcik: ortam.MCP_ACIK !== '0',
+  mcpAcik: mcpAcikMi(ortam),
   izinliKaynaklar: (ortam.IZINLI_KAYNAKLAR || 'https://termin.ysfdurak.com').split(',').map((s) => s.trim()).filter(Boolean),
   mcpDakikada: Number(ortam.MCP_DAKIKADA || 60),
   sayfaDakikada: Number(ortam.SAYFA_DAKIKADA || 600),
@@ -18,5 +19,5 @@ const isle = uygulama({
 
 const sunucu = createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (req, res) => void isle(req, res));
 sunucu.keepAliveTimeout = 5000;
-sunucu.listen(port, () => console.log(`Termin Olasılığı http://127.0.0.1:${port} (MCP: ${ortam.MCP_ACIK !== '0' ? '/mcp' : 'kapalı'})`));
+sunucu.listen(port, () => console.log(`Termin Olasılığı http://127.0.0.1:${port} (MCP: ${mcpAcikMi(ortam) ? '/mcp' : 'kapalı'})`));
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => sunucu.close(() => process.exit(0)));
