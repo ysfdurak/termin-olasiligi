@@ -147,3 +147,19 @@ test('MCP hız sınırı (429)', async () => {
   for (let i = 0; i < 65; i++) son = (await fetch(taban + '/mcp', { method: 'POST', headers: baslik, body: govde })).status;
   assert.equal(son, 429);
 });
+
+test('MCP varsayılan kapalı: MCP_ACIK=1 yazılmadıkça /mcp 404', async () => {
+  const { mcpAcikMi } = await import('../server/ayar.ts');
+  assert.equal(mcpAcikMi({}), false);
+  assert.equal(mcpAcikMi({ MCP_ACIK: '0' }), false);
+  assert.equal(mcpAcikMi({ MCP_ACIK: '1' }), true);
+  const kapali = uygulama({ dist: 'dist', mcpAcik: mcpAcikMi({}), izinliKaynaklar: [], mcpDakikada: 60, sayfaDakikada: 1000, govdeSiniri: 512 * 1024, kayit: () => {} });
+  const s = createServer((req, res) => void kapali(req, res));
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
+  try {
+    const r = await fetch(`http://127.0.0.1:${(s.address() as AddressInfo).port}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    assert.equal(r.status, 404);
+  } finally {
+    s.close();
+  }
+});
