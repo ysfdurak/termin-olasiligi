@@ -18,6 +18,8 @@ const isle = uygulama({
 });
 
 const sunucu = createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (req, res) => void isle(req, res));
-sunucu.keepAliveTimeout = 5000;
-sunucu.listen(port, () => console.log(`Termin Olasılığı http://127.0.0.1:${port} (MCP: ${mcpAcikMi(ortam) ? '/mcp' : 'kapalı'})`));
+// Boşta bağlantı 65 sn açık kalır (Node varsayılanı 5 sn): Caddy ve tarayıcı bağlantıyı yeniden kullanır. 5 sn'de
+// kapanınca yük altında her istek yeni bağlantı açıyor, kabul kuyruğu taşıyordu (Zimmet yük testi, Aralık 2026).
+sunucu.keepAliveTimeout = 65_000;
+sunucu.listen({ port, backlog: 2048 }, () => console.log(`Termin Olasılığı http://127.0.0.1:${port} (MCP: ${mcpAcikMi(ortam) ? '/mcp' : 'kapalı'})`));
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => sunucu.close(() => process.exit(0)));
