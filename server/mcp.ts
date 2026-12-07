@@ -23,43 +23,43 @@ const isSema = z.object({
   iyimser: z.number().min(0).max(SINIR.sure),
   olasi: z.number().min(0).max(SINIR.sure),
   kotumser: z.number().min(0).max(SINIR.sure),
-  onculler: z.array(z.string().max(20)).max(SINIR.oncul).optional().describe('Önce bitmesi gereken işlerin kodları'),
+  onculler: z.array(z.string().max(20)).max(SINIR.oncul).optional().describe('Codes of tasks that must finish first'),
   sorumlu: z.string().max(80).optional(),
   kategori: z.string().max(60).optional(),
   durum: z.enum(['bekliyor', 'devam', 'bitti']).optional(),
-  gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Biten işin gerçek süresi (iş günü)'),
+  gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Actual duration of a finished task (working days)'),
 });
 const projeSema = z.object({
   id: z.string().max(40).optional(),
   ad: z.string().max(120),
-  baslangic: tarihSema.describe('İlk iş günü'),
-  planTarihi: tarihSema.optional().describe('Söz verilen bitiş tarihi'),
-  durumTarihi: tarihSema.optional().describe('Sürmekte olan projede veri tarihi (bugün): bitmemiş işler bu tarihten önce başlayamaz'),
+  baslangic: tarihSema.describe('First working day'),
+  planTarihi: tarihSema.optional().describe('Promised finish date'),
+  durumTarihi: tarihSema.optional().describe('Status date for a project in progress (today): unfinished tasks cannot start before it'),
   isler: z.array(isSema).min(1).max(SINIR.is),
-  tatiller: z.array(tarihSema).max(SINIR.tatil).optional().describe('Resmî tatil ve kapalı günler; iş günü sayılmaz'),
-  kaynakKisiti: z.boolean().optional().describe('true ise aynı sorumlunun işleri aynı anda yürümez; sırayı kritikliğe göre araç verir'),
+  tatiller: z.array(tarihSema).max(SINIR.tatil).optional().describe('Public holidays and closed days; not counted as working days'),
+  kaynakKisiti: z.boolean().optional().describe('If true, tasks of the same owner do not run at the same time; the tool orders them by criticality'),
   riskler: z
     .array(
       z.object({
         kod: z.string().min(1).max(20),
         ad: z.string().max(SINIR.adUzunluk),
-        olasilik: z.number().min(0).max(1).describe('Gerçekleşme olasılığı (0–1)'),
+        olasilik: z.number().min(0).max(1).describe('Probability that the risk occurs (0–1)'),
         iyimser: z.number().min(0).max(SINIR.sure),
         olasi: z.number().min(0).max(SINIR.sure),
         kotumser: z.number().min(0).max(SINIR.sure),
-        isler: z.array(z.string().max(20)).min(1).max(SINIR.is).describe('Etkilenen işlerin kodları; gecikme hepsine birlikte eklenir'),
+        isler: z.array(z.string().max(20)).min(1).max(SINIR.is).describe('Codes of affected tasks; the delay is added to all of them together'),
       }),
     )
     .max(SINIR.risk)
     .optional()
-    .describe('Birden çok işi aynı anda geciktirebilen ortak riskler (ör. "tedarikçi gecikir")'),
+    .describe('Shared risks that can delay several tasks at once (e.g. "supplier is late")'),
 });
 const kaynak = {
-  ornek: z.enum(['ornek-yontem', 'ornek-iade', 'ornek-panel']).optional().describe('Hazır örnek projenin kimliği (ornek_projeler aracından)'),
-  proje: projeSema.optional().describe('Kendi proje nesnesi (proje_yukle aracının döndürdüğü biçim)'),
-  dil: z.enum(['tr', 'en']).optional().describe('Örnek proje ve uyarı metinlerinin dili'),
+  ornek: z.enum(['ornek-yontem', 'ornek-iade', 'ornek-panel']).optional().describe('ID of a sample project (from ornek_projeler)'),
+  proje: projeSema.optional().describe('Your own project object (in the format returned by proje_yukle)'),
+  dil: z.enum(['tr', 'en']).optional().describe('Language of sample projects and messages (tr or en)'),
 };
-const turSema = z.number().int().min(1000).max(MCP_TUR_SINIRI).optional().describe(`Tur sayısı (varsayılan 10.000, en çok ${MCP_TUR_SINIRI})`);
+const turSema = z.number().int().min(1000).max(MCP_TUR_SINIRI).optional().describe(`Number of simulation runs (default 10,000, at most ${MCP_TUR_SINIRI})`);
 
 class KullaniciHatasi extends Error {}
 
@@ -155,16 +155,16 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
       { name: 'termin-olasiligi', version: '0.2.0' },
       {
         instructions:
-          'Termin Olasılığı, projenin bitiş tarihini Monte Carlo simülasyonuyla olasılık olarak verir. Süreler iş günüdür (hafta sonu sayılmaz). ' +
-          'Sunucu veri saklamaz: araçlara ya hazır örnek kimliği (ornek) ya da proje nesnesi (proje) verilir; proje_yukle ve is_tahmini_guncelle güncel proje nesnesini döner, sonraki çağrıda onu kullan. ' +
-          'Sonucu kullanıcıya tek tarih olarak değil olasılıkla anlat (%50, %85, %95). Sonuç girilen tahminler kadar iyidir. ' +
-          'İsteğe bağlı: proje.tatiller (iş günü sayılmaz), proje.kaynakKisiti (aynı sorumlunun işleri sıraya girer), proje.riskler (birden çok işi birlikte geciktiren ortak riskler). Verilmezse hesaba katılmaz.',
+          'Termin gives the finish date of a project as a probability, using Monte Carlo simulation. Durations are working days (weekends excluded). ' +
+          'The server stores nothing: pass either a sample ID (ornek) or a project object (proje); proje_yukle and is_tahmini_guncelle return the updated project object, use it in the next call. ' +
+          'Explain the result as probabilities (P50, P85, P95), not as a single date; it is only as good as the estimates. Set dil to "en" for English output. ' +
+          'Optional: proje.tatiller (non-working days), proje.kaynakKisiti (tasks of the same owner run one after another), proje.riskler (shared risks that delay several tasks together). Ignored when absent.',
       },
     );
 
     s.registerTool(
       'ornek_projeler',
-      { description: 'Hazır örnek projeleri listeler (kimlik, ad, iş sayısı, başlangıç ve plan tarihi). Kullanıcının kendi projesi yoksa buradan başla.', inputSchema: z.object({ dil: kaynak.dil }), annotations: OKU },
+      { title: 'List sample projects', description: 'Lists ready-made sample projects (ID, name, number of tasks, start and planned finish date). Start here if the user has no project of their own.', inputSchema: z.object({ dil: kaynak.dil }), annotations: OKU },
       sar('ornek_projeler', (a: { dil?: 'tr' | 'en' }) =>
         metin(ornekProjeler(bugun(), a.dil || 'tr').map((p) => ({ ornek: p.id, ad: p.ad, aciklama: p.aciklama, isSayisi: p.isler.length, baslangic: p.baslangic, planTarihi: p.planTarihi }))),
       ),
@@ -173,13 +173,14 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
     s.registerTool(
       'proje_yukle',
       {
+        title: 'Load a project',
         description:
-          'Excel/CSV metninden (ilk satır başlık; is_kodu, is_adi, iyimser_gun, olasi_gun, kotumser_gun, onculler…; Türkçe/İngilizce başlıklar ve Pusula dışa aktarması tanınır) ya da iş listesinden proje oluşturur ve doğrular. Projeyi kaydetmez; dönen "proje" nesnesini diğer araçlara ver.',
+          'Builds and validates a project from Excel/CSV text (first row is the header: task code, name, optimistic, most likely and pessimistic days, predecessors; Turkish and English headers and Pusula exports are recognised) or from a task list. Nothing is saved; pass the returned "proje" object to the other tools.',
         inputSchema: z.object({
-          ad: z.string().min(1).max(120),
-          baslangic: tarihSema.optional().describe('Verilmezse bugünden sonraki ilk iş günü'),
+          ad: z.string().min(1).max(120).describe('Project name'),
+          baslangic: tarihSema.optional().describe('Start date; defaults to the next working day'),
           planTarihi: tarihSema.optional(),
-          csv: z.string().max(200000).optional().describe('CSV/TSV metni (; , ya da sekme ile ayrılmış)'),
+          csv: z.string().max(200000).optional().describe('CSV/TSV text separated by ; , or tab'),
           isler: z.array(isSema).max(SINIR.is).optional(),
           dil: kaynak.dil,
         }),
@@ -216,10 +217,10 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
       s,
       'bitis_olasiligi',
       {
-        title: 'Bitiş olasılığı',
+        title: 'Finish date probability',
         description:
-          'Projenin %50/%85/%95 bitiş tarihlerini, plan tarihinin tutma olasılığını ve isteğe bağlı bir tarihe yetişme olasılığını verir. Destekleyen istemcide olasılık eğrisini etkileşimli grafik olarak gösterir. "Ne zaman biter?", "30 Mart\'a yetişir mi?" soruları için.',
-        inputSchema: z.object({ ...kaynak, tarih: tarihSema.optional().describe('Yetişme olasılığı sorulan tarih'), tur: turSema }),
+          'Gives the P50/P85/P95 finish dates, the probability of meeting the planned date and, optionally, of finishing by a given date. In clients that support it, shows the probability curve as an interactive chart. For questions like "when will it finish?" or "will we make 30 March?".',
+        inputSchema: z.object({ ...kaynak, tarih: tarihSema.optional().describe('Date to check the probability of finishing by'), tur: turSema }),
         annotations: OKU,
         _meta: { ui: { resourceUri: URI } },
       },
@@ -239,8 +240,9 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
     s.registerTool(
       'en_riskli_isler',
       {
-        description: 'Termini en çok oynatan işleri sıralar: duyarlılık (iş süresi ile proje süresi korelasyonu) ve kritiklik (turların yüzde kaçında kritik yolda). "Termini ne oynatıyor?", "Nereye odaklanmalıyız?" için.',
-        inputSchema: z.object({ ...kaynak, adet: z.number().int().min(1).max(50).optional().describe('Kaç iş (varsayılan 5)'), tur: turSema }),
+        title: 'Riskiest tasks',
+        description: 'Ranks the tasks that move the finish date most: sensitivity (correlation of task duration with project duration) and criticality (share of runs in which the task is on the critical path). For "what drives the deadline?" or "where should we focus?".',
+        inputSchema: z.object({ ...kaynak, adet: z.number().int().min(1).max(50).optional().describe('How many tasks (default 5)'), tur: turSema }),
         annotations: OKU,
       },
       sar('en_riskli_isler', (a: Kaynak & { adet?: number; tur?: number }) => {
@@ -253,7 +255,8 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
     s.registerTool(
       'senaryo_dene',
       {
-        description: 'Bir ya da birkaç bitmemiş işin üç tahmini değişirse sonucun nasıl değiştiğini gösterir (iki hesap aynı rastgele sayılarla yapılır). "Geliştirmeye bir kişi eklesek ne olur?" için: ilgili işin tahminlerini düşür.',
+        title: 'Try a what-if scenario',
+        description: 'Shows how the result changes if the three-point estimates of one or more unfinished tasks change (both runs use the same random numbers). For "what if we add a developer?": lower the estimates of that task.',
         inputSchema: z.object({
           ...kaynak,
           degisiklikler: z.array(z.object({ kod: z.string().max(20), iyimser: z.number().min(0).max(SINIR.sure), olasi: z.number().min(0).max(SINIR.sure), kotumser: z.number().min(0).max(SINIR.sure) })).min(1).max(20),
@@ -284,14 +287,15 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
     s.registerTool(
       'is_tahmini_guncelle',
       {
-        description: 'Bir işin tahminini değiştirir ya da işi bitti olarak işaretleyip gerçek süresini girer, güncel sonucu hesaplar. Kaydetmez: dönen "proje" nesnesini sonraki çağrılarda kullan. "Tasarım 7 günde bitti, güncelle" için.',
+        title: 'Update a task estimate',
+        description: 'Changes the estimate of a task, or marks it done with its actual duration, and recalculates. Nothing is saved: use the returned "proje" object in later calls. For "design took 7 days, update it".',
         inputSchema: z.object({
           ...kaynak,
           kod: z.string().max(20),
           iyimser: z.number().min(0).max(SINIR.sure).optional(),
           olasi: z.number().min(0).max(SINIR.sure).optional(),
           kotumser: z.number().min(0).max(SINIR.sure).optional(),
-          gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Verilirse iş "bitti" sayılır'),
+          gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Actual duration; if given, the task counts as done'),
         }),
         annotations: OKU,
       },
