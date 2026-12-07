@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ysfdurak/termin-olasiligi",
+  "title": "Termin – Schedule Risk (Monte Carlo)",
+  "description": "Monte Carlo schedule risk: chance to finish by a date, riskiest tasks, what-if scenarios.",
+  "version": "0.2.0",
+  "websiteUrl": "https://termin.ysfdurak.com/",
+  "repository": {
+    "url": "https://github.com/ysfdurak/termin-olasiligi",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://termin.ysfdurak.com/mcp"
+    }
+  ]
+}

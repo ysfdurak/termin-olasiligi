@@ -43,6 +43,8 @@ Aynı çekirdek bir MCP sunucusu olarak da çalışır: `https://termin.ysfdurak
 | `senaryo_dene` | "Geliştirmeye bir kişi eklesek ne olur?" |
 | `is_tahmini_guncelle` | "Tasarım 7 günde bitti, güncelle" |
 
+**MCP dizinleri:** resmî MCP Registry kaydı `server.json` (`io.github.ysfdurak/termin-olasiligi`), yayın `.github/workflows/mcp-kayit.yml` ile elle (Actions → MCP Registry kaydı → Run workflow). Glama ve PulseMCP kaydı bu listeden kendiliğinden alır.
+
 Sunucu durumsuzdur: araçlar ya hazır örnek kimliği ya da proje nesnesi alır; yazan araçlar projeyi
 kaydetmez, güncel nesneyi döner. Bütün araçlar salt okunurdur.
 
