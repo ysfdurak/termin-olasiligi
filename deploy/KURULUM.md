@@ -24,7 +24,7 @@ yeniden başlatır. Tekrar çalıştırmak güvenlidir (güncelleme de budur).
 ## 3. Kontrol
 - https://termin.ysfdurak.com açılıyor; tarayıcı konsolunda CSP uyarısı yok.
 - `curl -sI https://termin.ysfdurak.com | grep -i content-security` başlığı gösteriyor.
-- `curl -s https://termin.ysfdurak.com/healthz` → `{"durum":"ok"}`.
+- `curl -s https://termin.ysfdurak.com/healthz` → `{"ok":true}`.
 - Claude'da özel bağlayıcı (Ayarlar → Bağlayıcılar → Özel bağlayıcı ekle):
   - URL: `https://termin.ysfdurak.com/mcp`
   - Kimlik doğrulama: "Oturum açma yok" (araçların hepsi salt okunur; sunucu veri saklamaz)

@@ -52,7 +52,7 @@ test('Dizin gezme ve bilinmeyen yol', async () => {
 });
 
 test('Sağlık ve robots', async () => {
-  assert.deepEqual(await (await fetch(taban + '/healthz')).json(), { durum: 'ok' });
+  assert.deepEqual(await (await fetch(taban + '/healthz')).json(), { ok: true });
   assert.match(await (await fetch(taban + '/robots.txt')).text(), /Disallow: \/mcp/);
 });
 
