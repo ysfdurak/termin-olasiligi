@@ -74,6 +74,11 @@ test('MCP araçları: liste, örnek, bitiş olasılığı (kapsam sayıları), M
   const araclar = (await c.listTools()).tools.map((t) => t.name).sort();
   assert.deepEqual(araclar, ['bitis_olasiligi', 'en_riskli_isler', 'is_tahmini_guncelle', 'ornek_projeler', 'proje_yukle', 'senaryo_dene']);
   for (const t of (await c.listTools()).tools) assert.equal(t.annotations?.readOnlyHint, true, t.name);
+  // Claude bağlayıcı dizini şartı: her aracın İngilizce başlığı ve destructiveHint'i olmalı.
+  for (const t of (await c.listTools()).tools) {
+    assert.ok(t.title && /^[\x20-\x7E]+$/.test(t.title), `${t.name}: İngilizce başlık yok`);
+    assert.equal(t.annotations?.destructiveHint, false, t.name);
+  }
   const ornekler = json(await c.callTool({ name: 'ornek_projeler', arguments: {} }));
   assert.equal(ornekler.length, 3);
   const r: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { ornek: 'ornek-yontem', tur: 20000 } });
