@@ -63,7 +63,7 @@ export function uygulama(ayar: Ayar) {
       const yol = url.pathname;
       const ip = istemciIp(req);
 
-      if (yol === '/healthz') return json(res, 200, { durum: 'ok' });
+      if (yol === '/healthz') return json(res, 200, { ok: true }); // bütün projelerde aynı biçim
 
       if (yol === '/mcp') {
         if (!ayar.mcpAcik) return json(res, 404, { hata: 'MCP kapısı bu kurulumda kapalı.' });
