@@ -152,7 +152,7 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
 
   function sunucuKur() {
     const s = new McpServer(
-      { name: 'termin-olasiligi', version: '0.2.0' },
+      { name: 'termin-olasiligi', version: '0.2.1' },
       {
         instructions:
           'Termin gives the finish date of a project as a probability, using Monte Carlo simulation. Durations are working days (weekends excluded). ' +

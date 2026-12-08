@@ -128,7 +128,7 @@ input:focus, select:focus, button:focus-visible, a:focus-visible { outline: 2px 
 .yz-gun { font-variant-numeric: tabular-nums; }
 .yz-alt { font-size: 0.8rem; color: var(--soluk); }
 .yuzdelik.p85 { border: 2px solid var(--p85); background: var(--p85-acik); }
-.yuzdelik.p85 .yz-ad { color: var(--p85); }
+.yuzdelik.p85 .yz-ad { color: #8f3d0e; } /* açık turuncu zeminde 4.5:1 üstü (axe color-contrast, Aralık 2026) */
 
 .ozet-cumle { margin-top: 0.9rem; border-left: 3px solid var(--vurgu); background: #f7f9fb; padding: 0.5rem 0.8rem; border-radius: 0 8px 8px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; }
 .ozet-cumle p { flex: 1 1 300px; margin: 0.2rem 0; }
@@ -266,3 +266,7 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
 
 /* Kalibrasyon uyarısı (GH-034) */
 .uyari-metin { background: var(--sari-z); color: #6b4700; padding: 8px 10px; border-radius: 6px; }
+
+/* Telefonda büyük yazıyla kartın içindeki tablo kartı sayfadan geniş yapmasın (Aralık 2026 ajan, 360 px + %125 yazıda 18 px) */
+.kart { min-width: 0; max-width: 100%; }
+.tablo-kap { max-width: 100%; }

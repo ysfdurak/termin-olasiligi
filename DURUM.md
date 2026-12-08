@@ -5,8 +5,8 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 0.2.0 |
-| **Son doğrulama** | 2026-12-01 · GitHub proje denetim kaydı (GH-001…038) gözden geçirmesi, CI yeşil |
+| **Sürüm** | 0.2.1 |
+| **Son doğrulama** | 2026-12-08 · telefonda büyük yazıyla yatay taşma giderildi (Sonuç ve Senaryo tabloları kaydırma kapsayıcısında, kart genişliği sınırlı; 3 örnek proje × 3 ekran 360 px + %125 yazıda 0 px); Senaryo ekranına başlık (TR/EN); %85 etiketi karşıtlığı ve kaydırılan bölgeler klavyeyle (axe 0); ortak ajan senaryo adımlarına artık ulaşıyor; 36 test, 16 e2e kontrolü · önceki: 2026-12-01 · GitHub proje denetim kaydı (GH-001…038) gözden geçirmesi, CI yeşil |
 | **Test** | `typecheck` → derleme → `npm test` |
 | **Demo** | https://termin.ysfdurak.com/ |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d` |

@@ -78,7 +78,7 @@ export function Nasil({ proje, sim, gecerli }) {
       <section className="kart">
         <h2>{t('nasil_2')}</h2>
         <p>{t('nasil_2_metin')}</p>
-        <div className="tablo-kap">
+        <div className="tablo-kap" tabIndex={0}>
           <table className="tablo tur-tablo">
             <thead>
               <tr>

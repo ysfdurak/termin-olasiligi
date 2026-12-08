@@ -175,51 +175,53 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
         <section className="kart">
           <h2>{t("riskli_baslik")}</h2>
           <p className="soluk kucuk">{t("riskli_alt")}</p>
-          <table className="tablo riskli">
-            <thead>
-              <tr>
-                <th>{t("sut_is")}</th>
-                <th className="sayi">{t("sut_duyarlilik")}</th>
-                <th className="sayi">{t("sut_kritiklik")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {gorunen.map((x) => (
-                <tr key={x.kod}>
-                  <td>
-                    <span className="kod-rozet">{x.kod}</span> {isAd[x.kod].ad}
-                    {x.sabit && (
-                      <span className="soluk kucuk">
-                        {" "}
-                        ·{" "}
-                        {isAd[x.kod].durum === "bitti"
-                          ? t("bitti_etiket")
-                          : t("sabit")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="sayi">
-                    <span className="cubuk-hucre">
-                      <span
-                        className="cubuk-ic duy"
-                        style={{ width: `${Math.max(0, x.duyarlilik) * 100}%` }}
-                      />
-                    </span>
-                    {sayi(x.duyarlilik, dil, 2)}
-                  </td>
-                  <td className="sayi">
-                    <span className="cubuk-hucre">
-                      <span
-                        className="cubuk-ic kr"
-                        style={{ width: `${x.kritiklik * 100}%` }}
-                      />
-                    </span>
-                    {yuzde(x.kritiklik, dil)}
-                  </td>
+          <div className="tablo-kap" tabIndex={0}>
+            <table className="tablo riskli">
+              <thead>
+                <tr>
+                  <th>{t("sut_is")}</th>
+                  <th className="sayi">{t("sut_duyarlilik")}</th>
+                  <th className="sayi">{t("sut_kritiklik")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {gorunen.map((x) => (
+                  <tr key={x.kod}>
+                    <td>
+                      <span className="kod-rozet">{x.kod}</span> {isAd[x.kod].ad}
+                      {x.sabit && (
+                        <span className="soluk kucuk">
+                          {" "}
+                          ·{" "}
+                          {isAd[x.kod].durum === "bitti"
+                            ? t("bitti_etiket")
+                            : t("sabit")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="sayi">
+                      <span className="cubuk-hucre">
+                        <span
+                          className="cubuk-ic duy"
+                          style={{ width: `${Math.max(0, x.duyarlilik) * 100}%` }}
+                        />
+                      </span>
+                      {sayi(x.duyarlilik, dil, 2)}
+                    </td>
+                    <td className="sayi">
+                      <span className="cubuk-hucre">
+                        <span
+                          className="cubuk-ic kr"
+                          style={{ width: `${x.kritiklik * 100}%` }}
+                        />
+                      </span>
+                      {yuzde(x.kritiklik, dil)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {sirali.length > 8 && (
             <button
               type="button"
@@ -257,34 +259,36 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
         <section className="kart">
           <h2>{t("risk_sonuc_baslik")}</h2>
           <p className="soluk kucuk">{t("risk_sonuc_alt")}</p>
-          <table className="tablo dar">
-            <thead>
-              <tr>
-                <th>{t("risk_sut_ad")}</th>
-                <th className="sayi">{t("risk_sut_gerceklesme")}</th>
-                <th className="sayi">{t("risk_sut_gecikme")}</th>
-                <th className="sayi">{t("risk_sut_etki")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...s.riskler]
-                .sort((a, b) => b.etki * b.gerceklesme - a.etki * a.gerceklesme)
-                .map((r) => (
-                  <tr key={r.kod}>
-                    <td>
-                      <span className="kod-rozet">{r.kod}</span> {r.ad}
-                    </td>
-                    <td className="sayi">{yuzde(r.gerceklesme, dil)}</td>
-                    <td className="sayi">
-                      {t("is_gunu", { n: sayi(r.ortalamaGecikme, dil) })}
-                    </td>
-                    <td className="sayi">
-                      <b>{t("is_gunu", { n: sayi(r.etki, dil) })}</b>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+          <div className="tablo-kap" tabIndex={0}>
+            <table className="tablo dar">
+              <thead>
+                <tr>
+                  <th>{t("risk_sut_ad")}</th>
+                  <th className="sayi">{t("risk_sut_gerceklesme")}</th>
+                  <th className="sayi">{t("risk_sut_gecikme")}</th>
+                  <th className="sayi">{t("risk_sut_etki")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...s.riskler]
+                  .sort((a, b) => b.etki * b.gerceklesme - a.etki * a.gerceklesme)
+                  .map((r) => (
+                    <tr key={r.kod}>
+                      <td>
+                        <span className="kod-rozet">{r.kod}</span> {r.ad}
+                      </td>
+                      <td className="sayi">{yuzde(r.gerceklesme, dil)}</td>
+                      <td className="sayi">
+                        {t("is_gunu", { n: sayi(r.ortalamaGecikme, dil) })}
+                      </td>
+                      <td className="sayi">
+                        <b>{t("is_gunu", { n: sayi(r.etki, dil) })}</b>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -320,7 +324,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
               </p>
             );
           })()}
-          <div className="tablo-kap">
+          <div className="tablo-kap" tabIndex={0}>
             <table className="tablo dar">
               <thead>
                 <tr>

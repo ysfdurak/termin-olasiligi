@@ -3,7 +3,7 @@
   "name": "io.github.ysfdurak/termin-olasiligi",
   "title": "Termin – Schedule Risk (Monte Carlo)",
   "description": "Monte Carlo schedule risk: chance to finish by a date, riskiest tasks, what-if scenarios.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "websiteUrl": "https://termin.ysfdurak.com/",
   "repository": {
     "url": "https://github.com/ysfdurak/termin-olasiligi",

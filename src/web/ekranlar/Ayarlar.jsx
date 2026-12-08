@@ -104,7 +104,7 @@ export function Ayarlar({ proje, guncelle, bulgular }) {
       <h3>{t('risk_baslik')}</h3>
       <p className="soluk kucuk">{t('risk_aciklama')}</p>
       {riskler.length > 0 && (
-        <div className="tablo-kap">
+        <div className="tablo-kap" tabIndex={0}>
           <table className="tablo duzen">
             <thead>
               <tr>
