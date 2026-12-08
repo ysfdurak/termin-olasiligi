@@ -270,3 +270,8 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
 /* Telefonda büyük yazıyla kartın içindeki tablo kartı sayfadan geniş yapmasın (Aralık 2026 ajan, 360 px + %125 yazıda 18 px) */
 .kart { min-width: 0; max-width: 100%; }
 .tablo-kap { max-width: 100%; }
+
+/* Azaltılmış hareket (Aralık 2026, ortak arayüz): işletim sisteminde animasyonu kapatan kullanıcıya kayan, dönen ve kayarak açılan öğe gösterilmez. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
