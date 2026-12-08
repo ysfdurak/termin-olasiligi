@@ -148,8 +148,10 @@ test('MCP: tatil, kaynak kısıtı ve ortak risk proje nesnesiyle geçer', async
 test('MCP hız sınırı (429)', async () => {
   const baslik = { 'content-type': 'application/json', accept: 'application/json, text/event-stream' };
   const govde = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  // Sayaç dakikalık pencerede tutulur; 65 istek pencere sınırına denk gelirse ikiye bölünüp 429 görülmüyordu
+  // (CI'da bir kez kırmızı, Aralık 2026). Sınır en geç iki pencere içinde aşılır: 429 görülene dek en çok 130 istek.
   let son = 0;
-  for (let i = 0; i < 65; i++) son = (await fetch(taban + '/mcp', { method: 'POST', headers: baslik, body: govde })).status;
+  for (let i = 0; i < 130 && son !== 429; i++) son = (await fetch(taban + '/mcp', { method: 'POST', headers: baslik, body: govde })).status;
   assert.equal(son, 429);
 });
 

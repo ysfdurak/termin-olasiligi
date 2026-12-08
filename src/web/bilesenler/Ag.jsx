@@ -32,7 +32,7 @@ export function Ag({ proje, kritikYol = [], kritiklik }) {
   const kritik = new Set(kritikYol);
   const kr = kritiklik ? Object.fromEntries(kritiklik.map((x) => [x.kod, x.kritiklik])) : null;
   return (
-    <div className="ag-kap">
+    <div className="ag-kap" tabIndex={0}>
       <svg viewBox={`0 0 ${yer.g} ${yer.y}`} width={yer.g} height={yer.y} className="ag" role="img" aria-label={t('ag_baslik')}>
         <defs>
           <marker id="ok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">

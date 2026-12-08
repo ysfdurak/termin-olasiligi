@@ -54,6 +54,7 @@ export function Senaryo({ proje, sim, gecerli, tur }) {
   return (
     <>
       <section className="kart">
+        <h2>{t('senaryo_baslik')}</h2>
         <p className="soluk">{t('senaryo_alt')}</p>
         {oneri && <p className="kucuk">{t('senaryo_oneri', { kod: `${oneri.kod} · ${oneri.ad}` })}</p>}
         <div className="senaryo-satirlar">
@@ -99,41 +100,43 @@ export function Senaryo({ proje, sim, gecerli, tur }) {
       {sonuc && (
         <>
           <section className="kart">
-            <table className="tablo kiyas-tablo">
-              <thead>
-                <tr>
-                  <th />
-                  <th>{t('once')}</th>
-                  <th>{t('sonra')}</th>
-                  <th>{t('fark')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {['p50', 'p85', 'p95'].map((k) => (
-                  <tr key={k} className={k === 'p85' ? 'vurgulu' : ''}>
-                    <th>{t(k + '_ad')}</th>
-                    <td>
-                      {gunTarih(proje, sonuc.once[k], dil)} <span className="soluk">({sayi(sonuc.once[k], dil)})</span>
-                    </td>
-                    <td>
-                      {gunTarih(sonuc.proje, sonuc.sonra[k], dil)} <span className="soluk">({sayi(sonuc.sonra[k], dil)})</span>
-                    </td>
-                    <td className={sonuc.fark[k] < -0.05 ? 'iyi' : sonuc.fark[k] > 0.05 ? 'kotu' : ''}>{farkMetni(sonuc.fark[k])}</td>
-                  </tr>
-                ))}
-                {sonuc.once.plan && (
+            <div className="tablo-kap" tabIndex={0}>
+              <table className="tablo kiyas-tablo">
+                <thead>
                   <tr>
-                    <th>{t('plan_tarihi')}</th>
-                    <td>{yuzde(sonuc.once.plan.olasilik, dil)}</td>
-                    <td>{yuzde(sonuc.sonra.plan.olasilik, dil)}</td>
-                    <td className={sonuc.fark.plan > 0.005 ? 'iyi' : sonuc.fark.plan < -0.005 ? 'kotu' : ''}>
-                      {sonuc.fark.plan >= 0 ? '+' : '−'}
-                      {Math.abs(Math.round(sonuc.fark.plan * 100))} {dil === 'en' ? 'pts' : 'puan'}
-                    </td>
+                    <th />
+                    <th>{t('once')}</th>
+                    <th>{t('sonra')}</th>
+                    <th>{t('fark')}</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {['p50', 'p85', 'p95'].map((k) => (
+                    <tr key={k} className={k === 'p85' ? 'vurgulu' : ''}>
+                      <th>{t(k + '_ad')}</th>
+                      <td>
+                        {gunTarih(proje, sonuc.once[k], dil)} <span className="soluk">({sayi(sonuc.once[k], dil)})</span>
+                      </td>
+                      <td>
+                        {gunTarih(sonuc.proje, sonuc.sonra[k], dil)} <span className="soluk">({sayi(sonuc.sonra[k], dil)})</span>
+                      </td>
+                      <td className={sonuc.fark[k] < -0.05 ? 'iyi' : sonuc.fark[k] > 0.05 ? 'kotu' : ''}>{farkMetni(sonuc.fark[k])}</td>
+                    </tr>
+                  ))}
+                  {sonuc.once.plan && (
+                    <tr>
+                      <th>{t('plan_tarihi')}</th>
+                      <td>{yuzde(sonuc.once.plan.olasilik, dil)}</td>
+                      <td>{yuzde(sonuc.sonra.plan.olasilik, dil)}</td>
+                      <td className={sonuc.fark.plan > 0.005 ? 'iyi' : sonuc.fark.plan < -0.005 ? 'kotu' : ''}>
+                        {sonuc.fark.plan >= 0 ? '+' : '−'}
+                        {Math.abs(Math.round(sonuc.fark.plan * 100))} {dil === 'en' ? 'pts' : 'puan'}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </section>
           <section className="kart">
             <Egri proje={proje} sonuc={sonuc.once} ikinci={sonuc.sonra} />

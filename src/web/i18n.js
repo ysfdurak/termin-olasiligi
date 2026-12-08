@@ -122,6 +122,7 @@ const S = {
     hatalar: 'Hatalar',
     sorun_yok: 'Hata yok. Sonuç sekmesi güncel.',
     // Senaryo
+    senaryo_baslik: 'Bir işin tahmini değişirse bitiş tarihi nasıl değişir?',
     senaryo_alt: 'Bir ya da birkaç işin tahminini değiştir, sonucu yan yana gör. İki hesap aynı rastgele sayılarla yapılır; fark yalnızca değişiklikten gelir.',
     senaryo_is: 'Değişecek iş',
     senaryo_oneri: 'Öneri: termini en çok oynatan iş {kod}.',
@@ -334,6 +335,7 @@ const S = {
     ag_alt: 'Bold frame: critical path with most likely durations. Lines show dependencies.',
     hatalar: 'Errors',
     sorun_yok: 'No errors. The result tab is up to date.',
+    senaryo_baslik: 'What if a task estimate changes: how does the finish date move?',
     senaryo_alt: 'Change the estimate of one or more tasks and compare. Both calculations use the same random numbers, so the difference comes only from your change.',
     senaryo_is: 'Task to change',
     senaryo_oneri: 'Suggestion: {kod} moves the deadline most.',

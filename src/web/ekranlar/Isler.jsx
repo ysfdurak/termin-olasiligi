@@ -75,7 +75,7 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
       <section className="kart">
         <p className="soluk kucuk">{t('isler_alt')}</p>
         {hatalar.length ? <Bulgular bulgular={hatalar} baslik={t('hatalar')} /> : <p className="ileti tamam">{t('sorun_yok')}</p>}
-        <div className="tablo-kap">
+        <div className="tablo-kap" tabIndex={0}>
           <table className="tablo duzen">
             <thead>
               <tr>
