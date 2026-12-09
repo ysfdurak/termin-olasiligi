@@ -7,3 +7,4 @@ dist-mcp-app/
 *.log
 tmp/
 .DS_Store
+!kurulum/.env.ornek
