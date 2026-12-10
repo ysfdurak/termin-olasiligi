@@ -11,6 +11,9 @@ services:
     env_file: ../.env
     environment:
       MCP_ACIK: "1"   # portföy demosunda Claude bağlantısı açık; kurum kurulumunda varsayılan kapalı
+      # Node yığın tavanı kap sınırının ~%65'i: geri kalanı SQLite, tamponlar ve kodun kendisi kullanır.
+      # Tavan yazılmazsa Node sınırı sunucu belleğine göre seçer, belleği geç toplar ve kap sınıra vurur (10 Aralık 2026).
+      NODE_OPTIONS: --max-old-space-size=249
     restart: unless-stopped
     read_only: true
     tmpfs:
