@@ -125,6 +125,8 @@ Bu proje [Apache License 2.0](LICENSE) ile yayınlanır: açık kaynaktır.
 
 Kurumunuzda kullanıyorsanız haber verirseniz sevinirim: kurulumda yardımcı olabilir, kurumunuza özel ihtiyaçları birlikte değerlendirebiliriz. Kurum içi kurulum: `docker compose up -d --build` (yukarıda, "Çalıştırma"); projeler kullanıcıların tarayıcısında kalır, sunucu veri saklamaz ve dışarıya istek atmaz. İletişim: iletisim@ysfdurak.com
 
+Kullanıyorsanız iki dakikalık [kullanım notu](https://github.com/ysfdurak/termin-olasiligi/issues/new?template=1-kullanim.yml) bırakmanız neyin geliştirileceğini belirliyor.
+
 ### License (English)
 
 Released under the [Apache License 2.0](LICENSE): open source.
@@ -137,3 +139,5 @@ Released under the [Apache License 2.0](LICENSE): open source.
 - The sample projects (Yıldız Ev & Yaşam) are fictional and covered by the same licence.
 
 Using it in your organisation? I'd be glad to hear from you: I can help with setup and look at your organisation's needs together. In-house setup: `docker compose up -d --build`; projects stay in users' browsers, the server stores nothing and makes no outbound requests. Contact: contact@ysfdurak.com
+
+Using it? A two-minute [usage note](https://github.com/ysfdurak/termin-olasiligi/issues/new?template=1-kullanim.yml) decides what gets improved next.
