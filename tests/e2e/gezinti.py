@@ -45,7 +45,7 @@ def sayfa_ac(c):
 
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = p.chromium.launch(**({'executable_path': os.environ['CHROME_PATH']} if os.environ.get('CHROME_PATH') else {}))
         c = b.new_context(viewport={'width': 1280, 'height': 900}, locale='tr-TR', accept_downloads=True)
         pg = sayfa_ac(c)
         pg.goto(B + '/')
@@ -69,6 +69,17 @@ try:
         pg.wait_for_selector('.kiyas-tablo')
         kontrol('erken' in pg.inner_text('.kiyas-tablo'), 'senaryo öne çekiyor')
         pg.screenshot(path=str(CIKTI / 'senaryo.png'), full_page=True)
+
+        # Ö-024: biten işi olan örnekte kötümser tamponu önerisi ve kalibre edilmiş tahminle deneme
+        pg.goto(B + '/#/p/ornek-panel/sonuc')
+        pg.wait_for_selector('.tampon-kutu')
+        tk = pg.inner_text('.tampon-kutu')
+        kontrol('kötümser tamponu' in tk.lower() or 'tampon gerekmiyor' in tk, 'tampon önerisi görünür: ' + tk[:120])
+        if pg.locator('.tampon-kutu button').count():
+            pg.click('.tampon-kutu button')
+            pg.wait_for_selector('.tampon-kutu .kucuk:has-text("%85")')
+            kontrol('gün' in pg.inner_text('.tampon-kutu'), 'kalibre edilmiş tahminle %85 bitiş hesaplandı')
+        pg.locator('.tampon-kutu').screenshot(path=str(CIKTI / 'tampon.png'))
 
         # İşler: hatalı tahmin → hata iletisi, düzeltince kalkar
         pg.goto(B + '/#/p/ornek-yontem/isler')

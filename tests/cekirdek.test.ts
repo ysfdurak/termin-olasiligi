@@ -322,3 +322,31 @@ test('GH-034 kalibrasyon göstergesi: aralık içi oran, üstüne taşan, az ver
   assert.equal(iyi.toplam!.aralikIcinde, 1);
   assert.equal(kalibrasyonYorumu(iyi.toplam).durum, 'iyi');
 });
+
+test('Ö-024 kötümser tamponu: aşım payı hedefi, büzülme, yalnız genişletir, senaryo değişiklikleri', async () => {
+  const { tamponOnerisi, kalibrasyonDegisiklikleri, BUZULME } = await import('../src/cekirdek/sapma.ts');
+  const is = (kod: string, g: number, kategori = 'Yazılım', durum = 'bitti') => ({ kod, ad: kod, iyimser: 2, olasi: 3, kotumser: 5, durum, gerceklesen: durum === 'bitti' ? g : undefined, kategori, bagimli: [] }) as any;
+  // 10 biten iş, q = g/5: 0,4 … 1,8. τ = 0,10 → %90'lık değer = 9. sıradaki = 1,6
+  const gs = [2, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9];
+  const p = { isler: [...gs.map((g, i) => is('Y' + i, g)), is('K1', 4, 'Kalite'), is('A', 0, 'Yazılım', 'bekliyor'), is('B', 0, 'Yeni', 'bekliyor')] } as any;
+  const o = tamponOnerisi(p);
+  assert.equal(o.genel!.adet, 11);
+  const yaz = o.kategoriler.find((k) => k.kategori === 'Yazılım')!;
+  assert.equal(yaz.ham, 1.6);
+  assert.equal(yaz.agirlik, Math.round((10 / (10 + BUZULME)) * 100) / 100);
+  assert.ok(Math.abs(yaz.tampon - (0.5 * 1.6 + 0.5 * o.genel!.ham)) < 0.011, 'yarı yarıya büzülme');
+  assert.equal(yaz.asanPay, 0.4);
+  // Tek işlik kategori genel tampona yaslanır (sert eşik yok)
+  const kal = o.kategoriler.find((k) => k.kategori === 'Kalite')!;
+  assert.equal(kal.ham, 1); assert.ok(kal.tampon > 1 && kal.tampon < o.genel!.tampon, 'genel tampona doğru çekilir');
+  // Hepsi kötümserin altında bitti → tampon 1, değişiklik yok
+  const iyi = { isler: [2, 3, 4].map((g, i) => is('I' + i, g)).concat([is('A', 0, 'Yazılım', 'bekliyor')]) } as any;
+  assert.equal(tamponOnerisi(iyi).genel!.tampon, 1);
+  assert.deepEqual(kalibrasyonDegisiklikleri(iyi), []);
+  // Bitmemiş işler: kategorisi olan kategori tamponunu, olmayan genel tamponu alır; biten iş değişmez
+  const d = kalibrasyonDegisiklikleri(p);
+  assert.deepEqual(d.map((x) => x.kod).sort(), ['A', 'B']);
+  assert.equal(d.find((x) => x.kod === 'A')!.kotumser, Math.round(5 * yaz.tampon * 10) / 10);
+  assert.equal(d.find((x) => x.kod === 'B')!.kotumser, Math.round(5 * o.genel!.tampon * 10) / 10);
+  assert.equal(tamponOnerisi({ isler: [is('A', 0, 'X', 'bekliyor')] } as any).genel, null);
+});

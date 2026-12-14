@@ -228,7 +228,7 @@ src/cekirdek/
   ag.ts          doğrulama (26 bulgu türü), topolojik sıra, ileri/geri geçiş, kaynak kısıtlı geçiş, kritik yol
   simulasyon.ts  Monte Carlo döngüsü, yüzdelik, eğri, histogram, klasik PERT, en olası plan
   senaryo.ts     aynı tohumla önce/sonra
-  sapma.ts       biten işlerde gerçekleşen/olası (yalnız gösterim; kalibrasyon V2)
+  sapma.ts       biten işlerde gerçekleşen/olası, kalibrasyon göstergesi ve kötümser tamponu önerisi (τ = %10, büzülme κ = 10)
   takvim.ts      iş günü ↔ tarih, tatil listesi, sabit resmî tatiller
   ice-aktar.ts   CSV okuyucu, başlık eşleme (TR/EN/Pusula), CSV yazıcı (formül enjeksiyonu önlemi)
   ornekler.ts    üç örnek proje (tarihler bugüne göre; panel örneğinde veri tarihi = bugün)
@@ -346,7 +346,7 @@ sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör
 - Kaynak kısıtı isteğe bağlı ve boşluk doldurmaz (biraz kötümser); kısmi kapasite yok.
 - Tatiller elle ya da sabit resmî tatil düğmesiyle; dinî bayramlar elle. Vardiya yok. "Devam eden" iş toplam süresiyle hesaplanır; veri tarihi onun bugünden önce bitmesini
   engeller ama "kalan gün" alanı yok (Pusula bağlantısında eklenmeli).
-- **V1.1:** Pusula MCP'sinden doğrudan proje çekme. **V2:** kalibrasyon (kategori başına ≥10 biten iş),
+- **V1.1:** Pusula MCP'sinden doğrudan proje çekme. **V2:** kalibrasyon (Aralık 2026: kötümser tamponu önerisi, büzülmeli kategori; otomatik düzeltme yok),
   girişli kayıt. **V3:** Domino (gecikmenin ağda yayılımı).
 
 **Şöyle daha iyi olur (öneriler, karar senin):**
@@ -412,7 +412,7 @@ küçük bir iş her turda kritik olup termini az oynatabilir. Odaklanılacak ye
 
 **4. "Tahminler zaten yanlışsa bu araç neye yarar?"**
 İki şey: belirsizliği görünür kılar ("22 gün" yerine "%18 ihtimalle 22 gün") ve biten işlerde
-gerçekleşen/olası oranını gösterir. V2'de bu oranla yeni tahminler kalibre edilecek. Sonuç girilen
+gerçekleşen/olası oranını gösterir. Aralık 2026'dan beri kötümser tamponu da önerir (aşağıda 4.8); uygulamak kullanıcının kararıdır. Sonuç girilen
 tahminler kadar iyidir; bunu ekranda açıkça söylüyorum.
 
 **5. "Kaç tur yeterli?"**
@@ -495,3 +495,22 @@ kritikliğine bak.
 | 2026-11-28 | 0.1.1 | Excel çıktısında sayı biçimi: tam sayılar binlik ayraçlı (Tur sayısı 10.000), ondalıklar `#,##0.0`; Windows Excel testi |
 | 2026-11-27 | 0.1.0 | Kullanıcı gözüyle inceleme: veri tarihi, yöneticiye tek cümle, senaryo düğmesi, Excel türü içerikten, telefon düzeni |
 | 2026-11-27 | 0.1.0 | V1: çekirdek (kapsam sayılarıyla doğrulandı), TR/EN web arayüzü, Excel/CSV/Pusula içe aktarma, 6 MCP aracı + MCP App, güvenlik temeli, ortak ölçüm, Docker ve kurulum betiği |
+
+### 4.8 Kötümser tamponu: risk ayarlı kalibrasyon (14 Aralık 2026, Ö-024)
+
+**Kaynak:** Xu ve ark. 2026, *SafeWall* (HPC işlerinde süre önerisi). Fikir: ortalama sapmayla tahmini büyütmek
+yerine, **aşılma payını** hedef bir sınırda tutan çarpanı bulmak.
+
+- Her biten işte q = gerçekleşen / kötümser. Hedef aşım payı τ = %10 için önerilen tampon, q'nun %90'lık
+  değeridir (en yakın sıra yöntemi). Tampon 1'in altına inmez: yalnız genişletir.
+- Kategori tamponu **büzülmeyle**: w = n / (n + κ), κ = 10; tampon = w × kategori + (1 − w) × genel. Eskiden plan
+  "kategori başına en az 10 iş" sert eşiğiydi: 9. işte kategori verisi tamamen yok sayılır, 10. işte tamamen
+  güvenilirdi. Büzülme bu sıçramayı kaldırır; az verili kategori genel tampona yaslanır.
+- **Uygulama kullanıcının kararıdır.** Sonuç ekranında "Kalibre edilmiş tahminle dene" düğmesi bitmemiş işlerin
+  kötümser tahminini tamponla çarpıp senaryo olarak çalıştırır (aynı tohum, fark yalnız tampondan); kayıtlı tahmin
+  değişmez. MCP `bitis_olasiligi` çıktısında `kotumserTamponu` alanı.
+- Neden kötümser, neden olası değil: Monte Carlo'da gecikme riskini kuyruk belirler; olası tahmini büyütmek
+  ortalamayı kaydırır ama "kötümseri aşan iş" sorununu çözmez.
+- Kod: `src/cekirdek/sapma.ts` (`tamponOnerisi`, `kalibrasyonDegisiklikleri`); test: `tests/cekirdek.test.ts`
+  "Ö-024", `tests/e2e/gezinti.py` (Panel örneğinde kutu görünür).
+
