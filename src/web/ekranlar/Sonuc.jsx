@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
   tahminSapmasi,
   kalibrasyonYorumu,
+  tamponOnerisi,
+  kalibrasyonDegisiklikleri,
   KALIBRASYON_ESIGI,
 } from "../../cekirdek/sapma.ts";
 import {
@@ -16,6 +18,7 @@ import { Egri } from "../bilesenler/Egri.jsx";
 import { dosyaAdi, indir, xlsxYaz } from "../xlsx.js";
 import { sonucSayfalari } from "../disaAktar.js";
 import { olay } from "../olcum.js";
+import { senaryoHesapla } from "../useSim.js";
 
 export function Bulgular({ bulgular, baslik }) {
   const { dil } = useDil();
@@ -38,7 +41,7 @@ function olasilikSinifi(p) {
   return p >= 0.8 ? "iyi" : p >= 0.5 ? "orta" : "kotu";
 }
 
-export function Sonuc({ proje, sim, bulgular, gecerli }) {
+export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   const { t, dil } = useDil();
   const [tumu, setTumu] = useState(false);
   const [kopya, setKopya] = useState(false);
@@ -60,6 +63,8 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
     .sort((a, b) => b.duyarlilik - a.duyarlilik || b.kritiklik - a.kritiklik);
   const gorunen = tumu ? sirali : sirali.slice(0, 8);
   const sapma = tahminSapmasi(proje);
+  const tampon = tamponOnerisi(proje);
+  const tamponK = new Map(tampon.kategoriler.map((k) => [k.kategori, k]));
   const uyarilar = bulgular.filter((b) => b.seviye === "uyari");
   const enBuyuk = Math.max(s.deterministik, s.pert.p85, s.p85);
 
@@ -332,6 +337,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
                   <th className="sayi">{t("sut_adet")}</th>
                   <th className="sayi">{t("sut_oran")}</th>
                   <th className="sayi">{t("sut_aralik")}</th>
+                  <th className="sayi">{t("sut_tampon")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -341,11 +347,17 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
                     <td className="sayi">{k.adet}</td>
                     <td className="sayi">× {sayi(k.oran, dil, 2)}</td>
                     <td className="sayi">{yuzde(k.aralikIcinde, dil)}</td>
+                    <td className="sayi" title={t("tampon_agirlik", { w: yuzde(tamponK.get(k.kategori)?.agirlik ?? 0, dil) })}>
+                      × {sayi(tamponK.get(k.kategori)?.tampon ?? 1, dil, 2)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {tampon.genel && (
+            <TamponKutusu proje={proje} tampon={tampon} tur={tur} t={t} dil={dil} />
+          )}
           <p className="soluk kucuk">
             {t("sapma_not", { esik: KALIBRASYON_ESIGI })}
           </p>
@@ -378,6 +390,48 @@ export function Sonuc({ proje, sim, bulgular, gecerli }) {
           })}
         </p>
       </section>
+    </div>
+  );
+}
+
+/* Ö-024: kötümser tamponu önerisi ve "kalibre edilmiş tahminle dene" (kayıtlı tahminler değişmez). */
+function TamponKutusu({ proje, tampon, tur, t, dil }) {
+  const [sonuc, setSonuc] = useState(null);
+  const [calisiyor, setCalisiyor] = useState(false);
+  const degisiklikler = kalibrasyonDegisiklikleri(proje, tampon);
+  const g = tampon.genel;
+  async function dene() {
+    setCalisiyor(true);
+    try {
+      setSonuc(await senaryoHesapla(proje, degisiklikler, tur));
+    } finally {
+      setCalisiyor(false);
+    }
+  }
+  return (
+    <div className="tampon-kutu">
+      <p>
+        {g.tampon > 1
+          ? t("tampon_metin", { c: sayi(g.tampon, dil, 2), asan: yuzde(g.asanPay, dil), hedef: yuzde(tampon.tau, dil) })
+          : t("tampon_gerekmez", { hedef: yuzde(tampon.tau, dil) })}
+      </p>
+      {degisiklikler.length > 0 && (
+        <p className="arac-cubugu">
+          <button type="button" className="dugme ikincil" disabled={calisiyor} onClick={dene}>
+            {t("tampon_dene", { n: degisiklikler.length })}
+          </button>
+          {sonuc && (
+            <span className="kucuk">
+              {t("tampon_sonuc", {
+                p85: sayi(sonuc.sonra.p85, dil),
+                fark: sayi(sonuc.fark.p85, dil),
+              })}
+              {sonuc.fark.plan !== undefined && " " + t("tampon_plan", { p: yuzde(sonuc.sonra.plan.olasilik, dil) })}
+            </span>
+          )}
+        </p>
+      )}
+      <p className="soluk kucuk">{t("tampon_not", { k: tampon.kappa })}</p>
     </div>
   );
 }

@@ -71,7 +71,7 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
           {sim.hesapliyor ? t('hesaplaniyor') : ''}
         </span>
       </nav>
-      {sekme === 'sonuc' && <Sonuc proje={proje} sim={sim} bulgular={bulgular} gecerli={gecerli} />}
+      {sekme === 'sonuc' && <Sonuc proje={proje} sim={sim} bulgular={bulgular} gecerli={gecerli} tur={tur} />}
       {sekme === 'isler' && <Isler proje={proje} guncelle={guncelle} bulgular={bulgular} sim={sim} />}
       {sekme === 'senaryo' && <Senaryo proje={proje} sim={sim} gecerli={gecerli} tur={tur} />}
       {sekme === 'nasil' && <Nasil proje={proje} sim={sim} gecerli={gecerli} />}

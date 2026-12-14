@@ -8,7 +8,7 @@ import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@model
 import { z } from 'zod';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, satirlardanProje, senaryoDene, simuleEt, tahminSapmasi, SINIR,
+  bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, satirlardanProje, senaryoDene, simuleEt, tahminSapmasi, tamponOnerisi, SINIR,
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
@@ -121,7 +121,14 @@ function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
   }
   if (uyarilar.length) o.uyarilar = uyarilar;
   const sap = tahminSapmasi(p);
-  if (sap.toplam) o.bitenIslerdeSapma = { adet: sap.toplam.adet, gerceklesenBoluOlasi: yuvarla(sap.toplam.oran, 2), not: 'Yalnız gösterilir; kalibrasyon V2' };
+  if (sap.toplam) {
+    const t = tamponOnerisi(p);
+    o.bitenIslerdeSapma = {
+      adet: sap.toplam.adet, gerceklesenBoluOlasi: yuvarla(sap.toplam.oran, 2),
+      kotumserTamponu: t.genel ? { genel: t.genel.tampon, kotumseriAsanPay: yuvarla(t.genel.asanPay, 2), hedefAsmaPayi: t.tau, kategoriler: t.kategoriler.map((k) => ({ kategori: k.kategori, adet: k.adet, tampon: k.tampon, kendiVerisininAgirligi: k.agirlik })) } : null,
+      not: 'Tampon önerilir, tahminlere uygulanmaz. Uygulamak için senaryo_dene ile bitmemiş işlerin kötümser tahminini tamponla çarp. Pessimistic buffer is a suggestion; apply it via senaryo_dene.',
+    };
+  }
   return o;
 }
 

@@ -87,7 +87,7 @@ olaylar **ortak risk** olarak girilir. **Kaynak kısıtı** isteğe bağlıdır:
 kritikliğe göre sıraya girer (boşluk doldurma yok, sonuç biraz kötümser olabilir); kapalıyken çakışan
 işler uyarı verir. Takvim hafta sonlarını ve projeye girilen **tatil** günlerini atlar; dinî bayramlar
 elle eklenir. Biten işlerdeki tahmin sapması
-gösterilir ama tahminler henüz düzeltilmez: kalibrasyon V2'de, Domino görünümü V3'te. **Kalibrasyon göstergesi** (Aralık 2026, denetim GH-034): biten işlerin gerçek süresinin iyimser–kötümser aralığına düşme oranı gösterilir; 10'dan az biten işte "belirsizlik gösterilenden büyük olabilir", oran düşükse "aralıklar dar, olasılıklar iyimser" uyarısı çıkar. Geçmiş proje verisiyle geri test V2'de.
+gösterilir; tahminler kendiliğinden düzeltilmez. **Kötümser tamponu** (Aralık 2026): biten işlerde gerçekleşen / kötümser oranının %90'lık değeri önerilir (kötümseri aşan iş en fazla %10 olsun diye); kategori tamponu sert 10 iş eşiği yerine n/(n+10) ağırlıkla genel tampona büzülür. "Kalibre edilmiş tahminle dene" bunu bitmemiş işlere senaryo olarak uygular, kayıtlı tahminler değişmez. Domino görünümü V3'te. **Kalibrasyon göstergesi** (Aralık 2026, denetim GH-034): biten işlerin gerçek süresinin iyimser–kötümser aralığına düşme oranı gösterilir; 10'dan az biten işte "belirsizlik gösterilenden büyük olabilir", oran düşükse "aralıklar dar, olasılıklar iyimser" uyarısı çıkar. Geçmiş proje verisiyle geri test V2'de.
 
 ## Güvenlik
 
