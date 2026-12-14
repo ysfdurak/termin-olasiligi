@@ -16,18 +16,18 @@
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/node": "^2.1.2",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
-    "@types/node": "^26.6.11",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^26.6.12",
     "@vitejs/plugin-react": "^6.3.1",
-    "fflate": "^0.8.3",
+    "fflate": "^0.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-singlefile": "^2.3.4"
   },
   "engines": {
