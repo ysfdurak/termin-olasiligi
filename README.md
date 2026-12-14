@@ -1,4 +1,24 @@
-# Termin Olasılığı
+# Termin Olasılığı · Deadline Odds
+
+**Not one date, but odds.** Give each task an optimistic, most likely and pessimistic estimate; a Monte Carlo simulation runs the project thousands of times and tells you the chance of meeting the committed date, the 50/85/95% finish dates and which tasks move the deadline most. Runs in your browser and as an MCP server.
+
+[![Live demo](https://img.shields.io/badge/live%20demo-try%20it-0f766e)](https://termin.ysfdurak.com/?lang=en)
+[![MCP server](https://img.shields.io/badge/MCP-remote%20%2B%20stdio-6b46c1)](#claudedan-kullanma-mcp)
+[![CI](https://github.com/ysfdurak/termin-olasiligi/actions/workflows/ci.yml/badge.svg)](https://github.com/ysfdurak/termin-olasiligi/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+![Deadline Odds: result, tasks, what-if and how it is calculated](docs/media/demo.webp)
+
+| Chance of meeting the date and the finish curve | Tasks with three estimates |
+|---|---|
+| ![Result](docs/media/result.webp) | ![Tasks](docs/media/tasks.webp) |
+
+PERT + Monte Carlo · merge bias that classic PERT misses · sensitivity and criticality · what-if with the same random numbers · Excel/CSV import · remote MCP `https://termin.ysfdurak.com/mcp`
+
+**→ [English summary](#english)** · Türkçe açıklama aşağıda.
+
+---
+
 
 **Tek tarih değil, olasılık.** Termin Olasılığı bir projenin bitiş tarihini olasılıkla verir:
 "%50 ihtimalle 28 Ocak, %85 ihtimalle 2 Şubat". Söz verilen tarihin tutma olasılığını ve termini en
@@ -112,6 +132,21 @@ Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVEN
 - **Ölçüm:** Yalnız resmî demo adresinde anonim ekran ve işlem adları (ortak ölçüm servisi);
   proje ve iş adları, tahminler, dosyalar gönderilmez. Kurum kurulumunda ölçüm yoktur.
 
+## English
+
+Plans are usually built by adding up the most likely durations. That ignores uncertainty and, where parallel tasks merge, systematically understates delay (merge bias). In the app's 5-task method example the most-likely plan says 22 days and holds **only 18% of the time**; the 85% safe finish is 26.0 days, while classic PERT says 25.4 because it looks at a single critical path.
+
+**Live:** https://termin.ysfdurak.com/?lang=en (interface in Turkish and English)
+
+- **Result:** chance of meeting the committed date, 50/85/95% dates, probability curve, tasks that move the deadline most (sensitivity and criticality), comparison with classic estimates, estimate error on finished tasks, Excel/CSV/PDF export.
+- **Tasks:** actual duration for finished work, a data date for projects in progress, instant validation (order, cycles, unknown predecessors, disconnected tasks, overlapping work for the same owner), network diagram.
+- **What-if:** change one or more estimates; both runs use the same random numbers, so the difference comes only from your change.
+- **How is it calculated?** The PERT formula with this project's numbers and the first simulation run, step by step.
+- **Import:** task name and three estimates are required; Turkish and English headers are recognised. Files are read in the browser; projects stay in that browser.
+- **MCP:** the same core as a stateless MCP server, remote at `https://termin.ysfdurak.com/mcp` (no sign-in) or local over stdio (`npm ci && npm run build && npm run mcp:stdio`). Tools: `ornek_projeler`, `proje_yukle`, `bitis_olasiligi`, `en_riskli_isler`, `senaryo_dene`, `is_tahmini_guncelle`.
+
+Results are only as good as the estimates. Task durations are drawn independently; events that delay several tasks together are entered as shared risks.
+
 ## Lisans
 
 Bu proje [Apache License 2.0](LICENSE) ile yayınlanır: açık kaynaktır.
@@ -125,6 +160,8 @@ Bu proje [Apache License 2.0](LICENSE) ile yayınlanır: açık kaynaktır.
 
 Kurumunuzda kullanıyorsanız haber verirseniz sevinirim: kurulumda yardımcı olabilir, kurumunuza özel ihtiyaçları birlikte değerlendirebiliriz. Kurum içi kurulum: `docker compose up -d --build` (yukarıda, "Çalıştırma"); projeler kullanıcıların tarayıcısında kalır, sunucu veri saklamaz ve dışarıya istek atmaz. İletişim: iletisim@ysfdurak.com
 
+Kullanıyorsanız iki dakikalık [kullanım notu](https://github.com/ysfdurak/termin-olasiligi/issues/new?template=1-kullanim.yml) bırakmanız neyin geliştirileceğini belirliyor.
+
 ### License (English)
 
 Released under the [Apache License 2.0](LICENSE): open source.
@@ -137,3 +174,5 @@ Released under the [Apache License 2.0](LICENSE): open source.
 - The sample projects (Yıldız Ev & Yaşam) are fictional and covered by the same licence.
 
 Using it in your organisation? I'd be glad to hear from you: I can help with setup and look at your organisation's needs together. In-house setup: `docker compose up -d --build`; projects stay in users' browsers, the server stores nothing and makes no outbound requests. Contact: contact@ysfdurak.com
+
+Using it? A two-minute [usage note](https://github.com/ysfdurak/termin-olasiligi/issues/new?template=1-kullanim.yml) decides what gets improved next.
