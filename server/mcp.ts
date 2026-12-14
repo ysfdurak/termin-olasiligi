@@ -349,5 +349,5 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
     await s.connect(tasiyici as any);
     await tasiyici.handleRequest(req as any, res as any, govde);
   }
-  return { isle };
+  return { isle, sunucuKur };
 }
