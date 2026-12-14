@@ -6,7 +6,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | Alan | Değer |
 |---|---|
 | **Sürüm** | 0.2.1 |
-| **Son doğrulama** | 2026-12-14 · kötümser tamponu önerisi (τ %10, kategori büzülmesi n/(n+10)), "Kalibre edilmiş tahminle dene", MCP'de kotumserTamponu; 37 test ve tarayıcı testi (17 kontrol) geçti · önceki: 2026-12-08 · telefonda büyük yazıyla yatay taşma giderildi (Sonuç ve Senaryo tabloları kaydırma kapsayıcısında, kart genişliği sınırlı; 3 örnek proje × 3 ekran 360 px + %125 yazıda 0 px); Senaryo ekranına başlık (TR/EN); %85 etiketi karşıtlığı ve kaydırılan bölgeler klavyeyle (axe 0); ortak ajan senaryo adımlarına artık ulaşıyor; 36 test, 16 e2e kontrolü · önceki: 2026-12-01 · GitHub proje denetim kaydı (GH-001…038) gözden geçirmesi, CI yeşil |
+| **Son doğrulama** | 2026-12-15 · kurum kurulumunda "Geri bildirim ver" (ağ isteği yok; TERMIN_GERI_BILDIRIM_ADRES / =kapali): typecheck, derleme, 39 test, yerel sunucu ve gerçek Chromium (TR/EN, uygulama içi dil değişimi, kurum adresi, kapalı; dış istek yok) · önceki: 2026-12-14 · kötümser tamponu önerisi (τ %10, kategori büzülmesi n/(n+10)), "Kalibre edilmiş tahminle dene", MCP'de kotumserTamponu; 37 test ve tarayıcı testi (17 kontrol) geçti |
 | **Test** | `typecheck` → derleme → `npm test` |
 | **Demo** | https://termin.ysfdurak.com/ |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d` |

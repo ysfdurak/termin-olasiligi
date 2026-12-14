@@ -170,3 +170,27 @@ test('MCP varsayılan kapalı: MCP_ACIK=1 yazılmadıkça /mcp 404', async () =>
     s.close();
   }
 });
+
+test('Kurum geri bildirimi: meta etiketi, /geri-bildirim.js 200, /olcum.js 404; adres süzülür, kapatılabilir', async () => {
+  const sayfa = async (geriBildirim?: { adres?: string; kapali?: boolean }) => {
+    const u = uygulama({ dist: 'dist', mcpAcik: false, izinliKaynaklar: [], mcpDakikada: 60, sayfaDakikada: 1000, govdeSiniri: 512 * 1024, kayit: () => {}, geriBildirim });
+    const s = createServer((req, res) => void u(req, res));
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => r()));
+    const k = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    try {
+      const ana = await (await fetch(k + '/')).text();
+      return { meta: ana.match(/<meta name="geri-bildirim"[^>]*>/)?.[0] || '', gb: (await fetch(k + '/geri-bildirim.js')).status, olcum: (await fetch(k + '/olcum.js')).status };
+    } finally {
+      s.close();
+    }
+  };
+  let r = await sayfa();
+  assert.match(r.meta, /data-proje="Termin Olasılığı" data-depo="ysfdurak\/termin-olasiligi"/);
+  assert.doesNotMatch(r.meta, /data-adres|data-kapali/);
+  assert.equal(r.gb, 200);
+  assert.equal(r.olcum, 404);
+  r = await sayfa({ adres: ' pmo@kurum.example"><script> ' });
+  assert.match(r.meta, / data-adres="pmo@kurum.examplescript" \/>$/);
+  r = await sayfa({ kapali: true, adres: 'pmo@kurum.example' });
+  assert.match(r.meta, / data-kapali \/>$/);
+});

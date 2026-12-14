@@ -5,13 +5,26 @@
 export const OLCUM_ACIK = typeof location !== 'undefined' && location.hostname === 'termin.ysfdurak.com';
 
 export function olcumYukle(dil) {
-  if (!OLCUM_ACIK || document.querySelector('script[data-proje="termin"]')) return;
+  if (!OLCUM_ACIK) return geriBildirimYukle();
+  if (document.querySelector('script[data-proje="termin"]')) return;
   const s = document.createElement('script');
   s.src = 'https://olcum.ysfdurak.com/olcum.js';
   s.defer = true;
   s.dataset.proje = 'termin';
   if (dil === 'en') s.dataset.dil = 'en';
   document.head.appendChild(s);
+}
+
+// Resmî demo dışında (kurum kurulumu, yerel kopya) ortak ölçüm yüklenmez; yerine ağ isteği göndermeyen
+// "Geri bildirim ver" düğmesi gelir (ysfdurak.com/sablonlar/geri-bildirim, public/geri-bildirim.js). Ayarı index.html'deki
+// <meta name="geri-bildirim">; kurum adresi ve kapatma sunucuda TERMIN_GERI_BILDIRIM_ADRES / TERMIN_GERI_BILDIRIM=kapali.
+// Düğme dili <html lang>'ı izler (App dili değiştirince düğme de değişir).
+function geriBildirimYukle() {
+  if (document.querySelector('script[src="/geri-bildirim.js"]')) return;
+  const g = document.createElement('script');
+  g.src = '/geri-bildirim.js';
+  g.defer = true;
+  document.head.appendChild(g);
 }
 
 const EKRANLAR = new Set(['projeler', 'sonuc', 'isler', 'senaryo', 'nasil']);

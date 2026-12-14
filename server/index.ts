@@ -15,6 +15,7 @@ const isle = uygulama({
   sayfaDakikada: Number(ortam.SAYFA_DAKIKADA || 600),
   govdeSiniri: 512 * 1024,
   kayit: (m) => console.error(new Date().toISOString(), m),
+  geriBildirim: { adres: ortam.TERMIN_GERI_BILDIRIM_ADRES, kapali: ortam.TERMIN_GERI_BILDIRIM === 'kapali' },
 });
 
 const sunucu = createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (req, res) => void isle(req, res));

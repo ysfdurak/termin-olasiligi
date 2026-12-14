@@ -27,11 +27,23 @@ export interface Ayar {
   sayfaDakikada: number;
   govdeSiniri: number;
   kayit: (m: string) => void;
+  /** Kurum kurulumu: "Geri bildirim ver" kurumun adresine gider ya da kapanır (TERMIN_GERI_BILDIRIM_ADRES / =kapali). */
+  geriBildirim?: { adres?: string; kapali?: boolean };
+}
+
+/** <meta name="geri-bildirim"> etiketine kurum ayarını ekler; adres yalnız [A-Za-z0-9.@_+-] karakterleriyle. */
+export function geriBildirimMeta(html: string, gb: Ayar['geriBildirim'] = {}): string {
+  const adres = String(gb?.adres ?? '').trim().replace(/[^A-Za-z0-9.@_+-]/g, '');
+  const ek = gb?.kapali ? ' data-kapali' : adres ? ` data-adres="${adres}"` : '';
+  return ek ? html.replace(/(<meta name="geri-bildirim"[^>]*?)(\s*\/?)>/, `$1${ek}$2>`) : html;
 }
 
 export function uygulama(ayar: Ayar) {
   const kok = resolve(ayar.dist);
   const indexYolu = join(kok, 'index.html');
+  // Kurum ayarı varsa ana sayfa bir kez okunup meta etiketi yazılmış hâliyle bellekten sunulur.
+  const ozelIndex = (ayar.geriBildirim?.kapali || ayar.geriBildirim?.adres) && existsSync(indexYolu)
+    ? geriBildirimMeta(readFileSync(indexYolu, 'utf8'), ayar.geriBildirim) : null;
   const grafikYolu = resolve(kok, '..', 'dist-mcp-app', 'egri.html');
   const grafikHtml = existsSync(grafikYolu) ? readFileSync(grafikYolu, 'utf8') : null;
   const mcp = mcpIsleyici({ grafikHtml, kayit: ayar.kayit });
@@ -54,6 +66,7 @@ export function uygulama(ayar: Ayar) {
     });
     res.writeHead(200);
     if (basOnly) return res.end();
+    if (ozelIndex !== null && yol === indexYolu) return res.end(ozelIndex);
     createReadStream(yol).pipe(res);
   }
 
