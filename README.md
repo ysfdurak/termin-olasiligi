@@ -119,7 +119,7 @@ Bu proje [Apache License 2.0](LICENSE) ile yayınlanır: açık kaynaktır.
 - **Serbest:** Kişiler, okullar ve şirketler ücretsiz kullanabilir, değiştirebilir, dağıtabilir ve kendi ürünlerinde kullanabilir. İzin almak gerekmez.
 - **Şartlar:** Dağıtılan kopyalarda lisans metni ve [NOTICE](NOTICE) dosyası korunur; değiştirilen dosyalarda değişiklik belirtilir. Lisans "Termin Olasılığı" adını ve logosunu kullanma hakkı vermez.
 - **Garanti yok:** Yazılım olduğu gibi sunulur. Bağlayıcı olan İngilizce lisans metnidir.
-- 0.2.1 ve önceki sürümler PolyForm Shield 1.0.0 ile yayınlanmıştı; o sürümler o lisansla kalır.
+- 14 Aralık 2026'dan önce yayımlanan kod ve paketler PolyForm Shield 1.0.0 ile yayınlanmıştı ve o lisansla kalır; bu tarihten itibaren yayımlanan her şey Apache-2.0'dır.
 - Üçüncü taraf bileşenler kendi lisanslarına tabidir.
 - Örnek projeler (Yıldız Ev & Yaşam) kurgudur ve aynı lisansla kullanılır.
 
@@ -132,7 +132,7 @@ Released under the [Apache License 2.0](LICENSE): open source.
 - **Free:** individuals, schools and companies may use it, change it, redistribute it and build it into their own products. No permission needed.
 - **Conditions:** keep the licence text and the [NOTICE](NOTICE) file in copies you distribute and mark files you change. The licence does not grant use of the "Termin Olasılığı" name or logo.
 - **No warranty:** provided as is.
-- Versions up to and including 0.2.1 were released under PolyForm Shield 1.0.0 and stay under that licence.
+- Code and packages published before 14 December 2026 were released under PolyForm Shield 1.0.0 and stay under that licence; everything published from that date on is Apache-2.0.
 - Third-party components keep their own licences.
 - The sample projects (Yıldız Ev & Yaşam) are fictional and covered by the same licence.
 
