@@ -34,6 +34,9 @@ gitmez; projeler yalnızca o tarayıcıda (localStorage) saklanır.
 
 Aynı çekirdek bir MCP sunucusu olarak da çalışır: `https://termin.ysfdurak.com/mcp` (oturum açma yok).
 
+[![Termin Olasılığı MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/ysfdurak/termin-olasiligi/badges/card.svg)](https://glama.ai/mcp/servers/ysfdurak/termin-olasiligi)
+
+
 | Araç | Örnek soru |
 | --- | --- |
 | `ornek_projeler` | "Hangi örnek projeler var?" |
