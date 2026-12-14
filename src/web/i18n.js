@@ -187,7 +187,7 @@ const S = {
     yedek_yuklendi: '{n} proje yüklendi.',
     kayit_yok: 'Tarayıcı kaydı kullanılamıyor; değişiklikler sayfa kapanınca kaybolur.',
     // Alt bilgi
-    alt_lisans: 'PolyForm Shield 1.0.0 lisanslı',
+    alt_lisans: 'Apache-2.0 lisanslı açık kaynak',
     alt_kaynak: 'Kaynak kod',
     alt_gizlilik: 'Gizlilik',
     alt_mcp: 'Claude bağlantısı (MCP)',
@@ -405,7 +405,7 @@ const S = {
     yedek_gecersiz: 'Invalid backup file: {e}',
     yedek_yuklendi: '{n} projects restored.',
     kayit_yok: 'Browser storage is unavailable; changes are lost when the page closes.',
-    alt_lisans: 'Licensed under PolyForm Shield 1.0.0',
+    alt_lisans: 'Open source under Apache-2.0',
     alt_kaynak: 'Source code',
     alt_gizlilik: 'Privacy',
     alt_mcp: 'Claude connection (MCP)',
