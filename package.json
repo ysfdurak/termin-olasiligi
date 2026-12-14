@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Termin Olasılığı: Monte Carlo ile olasılıklı proje bitiş tarihi (web + MCP)",
-  "license": "SEE LICENSE IN LICENSE.md",
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --config vite.mcp-app.config.js",

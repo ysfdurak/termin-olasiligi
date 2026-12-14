@@ -76,8 +76,8 @@ bizi sevindirir ve güvenlik güncellemelerinden haberdar olmanızı sağlar.
 
 ## 7. Lisans
 
-PolyForm Shield 1.0.0: kişisel, okul ve kurum içi kullanım ücretsizdir ve izin gerektirmez; satış ve rakip ürün yazılı
-izne bağlıdır (`LICENSE.md`).
+Apache-2.0 (açık kaynak): herkes ücretsiz kullanabilir, değiştirebilir ve dağıtabilir; dağıtılan kopyada `LICENSE` ve
+`NOTICE` korunur (`LICENSE`).
 
 ---
 
@@ -88,4 +88,4 @@ from [Releases](https://github.com/ysfdurak/termin-olasiligi/releases), copy `.e
 settings, then `docker compose up -d` and put an HTTPS reverse proxy in front (the app listens on `127.0.0.1:8080`).
 No internet needed: load the image archive with `docker load`. Each release is smoke-tested in CI in a container with
 no network, a read-only root and no Linux capabilities. MCP (Claude connection) is off by default. Nothing is sent out
-unless you configure it. Licence: PolyForm Shield 1.0.0 (free for personal, school and internal use).
+unless you configure it. Licence: Apache-2.0 (open source; keep LICENSE and NOTICE in copies).
