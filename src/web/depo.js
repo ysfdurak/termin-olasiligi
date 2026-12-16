@@ -28,6 +28,9 @@ export function kayitVarMi() {
   }
 }
 
+/** Üç süresi de boş olan işler: hata değil, henüz doldurulmamış. Hazır süre yazılmaz, sonuç süre girilince çıkar. */
+export const suresiEksik = (p) => p.isler.filter((is) => is.durum !== 'bitti' && [is.iyimser, is.olasi, is.kotumser].every((x) => !Number.isFinite(x)));
+
 /** Tek projeyi temizler. Geçersizse null döner. Kimlik biçimi bozuksa yenisi verilir. */
 export function projeTemizle(p, yeniKimlik) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.isler)) return null;
