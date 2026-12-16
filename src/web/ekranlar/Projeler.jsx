@@ -69,7 +69,7 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
   function yeni() {
     olay('yeni_proje');
     const id = yeniKimlik();
-    projeEkle({ id, ad: dil === 'en' ? 'New project' : 'Yeni proje', baslangic: ilkIsGunu(bugun()), isler: [{ kod: 'A', ad: dil === 'en' ? 'First task' : 'İlk iş', iyimser: 2, olasi: 3, kotumser: 6, onculler: [] }] }, false);
+    projeEkle({ id, ad: dil === 'en' ? 'New project' : 'Yeni proje', baslangic: ilkIsGunu(bugun()), isler: [{ kod: 'A', ad: dil === 'en' ? 'First task' : 'İlk iş', iyimser: NaN, olasi: NaN, kotumser: NaN, onculler: [] }] }, false);
     location.hash = `#/p/${id}/isler`;
   }
   async function dosyaSec(e) {

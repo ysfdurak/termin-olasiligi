@@ -19,6 +19,7 @@ import { dosyaAdi, indir, xlsxYaz } from "../xlsx.js";
 import { sonucSayfalari } from "../disaAktar.js";
 import { olay } from "../olcum.js";
 import { senaryoHesapla } from "../useSim.js";
+import { suresiEksik } from "../depo.js";
 
 export function Bulgular({ bulgular, baslik }) {
   const { dil } = useDil();
@@ -45,6 +46,18 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   const { t, dil } = useDil();
   const [tumu, setTumu] = useState(false);
   const [kopya, setKopya] = useState(false);
+  const eksik = suresiEksik(proje);
+  if (eksik.length)
+    return (
+      <div className="kart">
+        <p className="ileti">
+          {t("sure_eksik", { liste: eksik.map((is) => is.kod).join(", ") })}
+        </p>
+        <a className="dugme" href={`#/p/${proje.id}/isler`}>
+          {t("islere_git")}
+        </a>
+      </div>
+    );
   if (!gecerli)
     return (
       <div className="kart">

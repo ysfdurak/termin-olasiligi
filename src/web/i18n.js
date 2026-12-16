@@ -53,6 +53,7 @@ const S = {
     // Sonuç
     hata_var: 'Hesap yapılamadı: önce işlerdeki hataları düzelt.',
     islere_git: 'İşlere git',
+    sure_eksik: 'Sonuç için iyimser, olası ve kötümser süreleri gir. Süresi boş iş: {liste}',
     plan_cumle: 'Plan tarihi {tarih} ({gun} iş günü). Bu tarihin tutma olasılığı',
     plan_yok: 'Plan tarihi girilmedi. Bir taahhüt tarihin varsa yukarıya yaz; tutma olasılığı hesaplanır.',
     p50_ad: '%50 ihtimalle',
@@ -276,6 +277,7 @@ const S = {
     yok: '—',
     hata_var: 'Cannot calculate: fix the errors in the tasks first.',
     islere_git: 'Go to tasks',
+    sure_eksik: 'Enter optimistic, most likely and pessimistic durations to see the result. Tasks without durations: {liste}',
     plan_cumle: 'Committed date {tarih} ({gun} working days). Chance of meeting it',
     plan_yok: 'No committed date. If you have promised a date, enter it above to see the chance of meeting it.',
     p50_ad: '50% chance',

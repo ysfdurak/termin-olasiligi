@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sayiOku } from '../../cekirdek/ice-aktar.ts';
+import { suresiEksik } from '../depo.js';
 import { useDil } from '../i18n.js';
 import { Ag } from '../bilesenler/Ag.jsx';
 import { Bulgular } from './Sonuc.jsx';
@@ -61,12 +62,13 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
   const ekle = () => {
     olay('is_ekle');
     const son = proje.isler[proje.isler.length - 1];
-    islerGuncelle([...proje.isler, { kod: sonrakiKod(proje.isler), ad: '', iyimser: 1, olasi: 2, kotumser: 4, onculler: son ? [son.kod] : [] }]);
+    islerGuncelle([...proje.isler, { kod: sonrakiKod(proje.isler), ad: '', iyimser: NaN, olasi: NaN, kotumser: NaN, onculler: son ? [son.kod] : [] }]);
   };
   const sil = (i) => {
     const kod = proje.isler[i].kod;
     islerGuncelle(proje.isler.filter((_, j) => j !== i).map((is) => ({ ...is, onculler: is.onculler.filter((o) => o !== kod) })));
   };
+  const eksik = suresiEksik(proje);
   const hatalar = bulgular.filter((b) => b.seviye === 'hata');
   const uyarilar = bulgular.filter((b) => b.seviye === 'uyari');
 
@@ -74,7 +76,7 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
     <>
       <section className="kart">
         <p className="soluk kucuk">{t('isler_alt')}</p>
-        {hatalar.length ? <Bulgular bulgular={hatalar} baslik={t('hatalar')} /> : <p className="ileti tamam">{t('sorun_yok')}</p>}
+        {eksik.length ? <p className="ileti">{t('sure_eksik', { liste: eksik.map((is) => is.kod).join(', ') })}</p> : hatalar.length ? <Bulgular bulgular={hatalar} baslik={t('hatalar')} /> : <p className="ileti tamam">{t('sorun_yok')}</p>}
         <div className="tablo-kap" tabIndex={0}>
           <table className="tablo duzen">
             <thead>
