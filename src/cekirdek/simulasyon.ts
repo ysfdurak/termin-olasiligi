@@ -178,12 +178,26 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
   return sonuc;
 }
 
+const puan = (x: IsSonucu) => Math.max(0, x.duyarlilik) * x.kritiklik;
+
+/**
+ * Yönetici cümlesindeki "termini en çok … oynatıyor". Hiçbir işin etkisi yoksa (oynaklık riskten geliyorsa) en etkili
+ * risk, o da yoksa null: termini oynatmayan bir iş adıyla anılmaz.
+ */
+export function enOynatan(s: Sonuc): { kod: string; ad: string } | null {
+  if (!(s.stdSapma > 1e-9)) return null;
+  const is = riskSirasi(s.isler).find((x) => !x.sabit);
+  if (is && puan(is) >= 0.05) return is;
+  const etki = (r: RiskSonucu) => r.etki * r.gerceklesme;
+  const r = [...(s.riskler ?? [])].sort((x, y) => etki(y) - etki(x))[0];
+  return r && etki(r) > 0.05 ? r : null;
+}
+
 /**
  * Termini en çok oynatandan en aza: duyarlılık × kritiklik. Yalnız duyarlılıkla sıralanırsa hiç kritik olmayan bir iş,
  * başka bir işle paylaştığı ortak risk yüzünden (korelasyon ondan gelir) üste çıkar.
  */
 export function riskSirasi(isler: IsSonucu[]): IsSonucu[] {
-  const puan = (x: IsSonucu) => Math.max(0, x.duyarlilik) * x.kritiklik;
   return [...isler].sort((a, b) => puan(b) - puan(a) || b.kritiklik - a.kritiklik || b.duyarlilik - a.duyarlilik);
 }
 

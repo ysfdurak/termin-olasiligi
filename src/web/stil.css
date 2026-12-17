@@ -309,7 +309,10 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
   background: linear-gradient(90deg, var(--kagit) 30%, transparent) 0 0 / 40px 100% local no-repeat, linear-gradient(270deg, var(--kagit) 30%, transparent) 100% 0 / 40px 100% local no-repeat,
     radial-gradient(farthest-side at 0 50%, rgba(27, 42, 58, 0.22), transparent) 0 0 / 14px 100% scroll no-repeat, radial-gradient(farthest-side at 100% 50%, rgba(27, 42, 58, 0.22), transparent) 100% 0 / 14px 100% scroll no-repeat;
 }
-.geri-al { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; }
+.geri-al-kap { position: sticky; bottom: 0.6rem; z-index: 2; }
+.geri-al { display: flex; align-items: center; gap: 0 0.4rem; border: 1px solid var(--vurgu); box-shadow: 0 2px 8px rgba(27, 42, 58, 0.18); }
+.geri-al span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.geri-al .kapat { background: none; border: 0; font-size: 1.25rem; line-height: 1; color: var(--soluk); cursor: pointer; padding: 0.2rem 0.45rem; }
 
 /* Boşluksuz uzun ad (hoyrat testi: 600 harf) kartı, tabloyu ya da düğmeyi ekrandan taşırmasın */
 .tablo td:first-child, .proje-kart, .proje-kart h3, .ozet-cumle p, .bulgular li, .ileti, .aktarma, .kucuk, .pert-ornek { overflow-wrap: anywhere; min-width: 0; }

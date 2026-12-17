@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  atlananTatil, csvOku, csvYaz, dogrula, hataVar, isSil, klasikFark, kodDegistir, metinCoz, ornekProjeler, projedenSatirlar, riskSirasi, sablonBasliklari, satirlardanProje, simuleEt, veriTarihiGerekli,
+  atlananTatil, csvOku, csvYaz, dogrula, enOynatan, hataVar, isGeriAl, isSil, kayitKodu, klasikFark, kodDegistir, metinCoz, ornekProjeler, projedenSatirlar, riskGeriAl, riskSirasi, sablonBasliklari, satirlardanProje, simuleEt, veriTarihiGerekli,
 } from '../src/cekirdek/index.ts';
 import type { Is, Proje } from '../src/cekirdek/index.ts';
 // @ts-expect-error web modülü düz JavaScript; tür bildirimi yok
-import { birlestir } from '../src/web/depo.js';
+import { ayniyiKoru, birlestir, projeTemizle, yedektenOku } from '../src/web/depo.js';
 // @ts-expect-error web modülü düz JavaScript; tür bildirimi yok
 import { sonucSayfalari } from '../src/web/disaAktar.js';
 
@@ -141,15 +141,29 @@ test('P5: iki sekme farklı projeleri değiştirince ikisi de kalır; silme ve e
   assert.deepEqual(birlestir(d([], { 'ornek-iade': o }), d([]), d([x], { 'ornek-iade': o, 'ornek-panel': o })).ornekDegisiklik, { 'ornek-panel': o });
 });
 
-test('F4: iş silinince ardılı, silinen işin öncüllerine bağlanır', () => {
-  const p = proje([is('S1', [2, 3, 5]), is('S2', [20, 30, 40], ['S1']), is('S3', [1, 2, 3], ['S2']), is('S4', [2, 3, 5], ['S1']), is('S7', [3, 4, 6], ['S3', 'S4'])]);
-  const r = isSil(p.isler, 2);
-  assert.deepEqual(r.ardillar, ['S7']);
-  assert.deepEqual(r.isler.find((x) => x.kod === 'S7')!.onculler, ['S2', 'S4']);
-  const once = simuleEt(p, { tur: 5000 }).p85;
-  const sonra = simuleEt({ ...p, isler: r.isler }, { tur: 5000 }).p85;
-  assert.ok(once - sonra < 4, `termin yalnız silinen iş kadar kısalır: ${once} → ${sonra}`);
-  assert.deepEqual(isSil(p.isler, 0).isler[0].onculler, [], 'öncülsüz işin ardılı serbest kalır');
+test('F4, N1, N3: iş silme zinciri korur; geri alma yalnız o işi ve bağlarını döndürür', () => {
+  const p = proje([is('S1', [2, 3, 5]), is('S2', [20, 30, 40], ['S1']), is('S3', [1, 2, 3], ['S2']), is('S4', [2, 3, 5], ['S1']), is('S7', [3, 4, 6], ['S3', 'S4'])], {
+    riskler: [{ kod: 'R1', ad: 'r', olasilik: 0.3, iyimser: 1, olasi: 2, kotumser: 3, isler: ['S3', 'S7'] }],
+  });
+  const { proje: y, kayit } = isSil(p, 2);
+  assert.deepEqual(y.isler.find((x) => x.kod === 'S7')!.onculler, ['S2', 'S4']);
+  assert.deepEqual(y.riskler![0].isler, ['S7']);
+  const yalin = { ...p, riskler: undefined };
+  assert.ok(simuleEt(yalin, { tur: 5000 }).p85 - simuleEt({ ...y, riskler: undefined }, { tur: 5000 }).p85 < 4, 'termin yalnız silinen iş kadar kısalır');
+  const geri = isGeriAl(y, kayit);
+  assert.deepEqual(geri.isler.map((x) => [x.kod, x.onculler]), p.isler.map((x) => [x.kod, x.onculler]));
+  assert.deepEqual([...geri.riskler![0].isler].sort(), ['S3', 'S7']);
+  // Arada yapılanlar durur: ad, süre, yeni iş, silinen iş, değişen kod
+  const ara = { ...y, ad: 'yeni', isler: [...y.isler.map((x) => (x.kod === 'S1' ? { ...x, kotumser: 25 } : x)), is('S8', [1, 1, 1], ['S7'])] };
+  const g2 = isGeriAl(ara, kayit);
+  assert.deepEqual([g2.ad, g2.isler[0].kotumser, g2.isler.map((x) => x.kod).join()], ['yeni', 25, 'S1,S2,S3,S4,S7,S8']);
+  const g3 = isGeriAl(isSil(y, 1).proje, kayit); // S2 de silindi
+  assert.equal(hataVar(dogrula(g3)), false);
+  const kodlu = { ...y, isler: y.isler.map((x) => (x.kod === 'S7' ? { ...x, kod: 'S70' } : x)) };
+  assert.ok(isGeriAl(kodlu, kayitKodu(kayit, 'S7', 'S70')).isler.at(-1)!.onculler.includes('S3'));
+  // N3: kod başka satırda da varsa bağlara dokunulmaz
+  const yinelenen = { ...p, isler: [...p.isler, is('S2', [1, 2, 3], ['S7'])] };
+  assert.deepEqual(isSil(yinelenen, 5).proje.isler, p.isler);
 });
 
 test('F5: kod yinelenip ya da boşaltılıp düzeltilince başka işin öncülü bozulmaz', () => {
@@ -182,4 +196,48 @@ test('F15: "1.000" belirsiz sayı olarak bildirilir', () => {
   const r = satirlardanProje(csvOku('kod;ad;iyimser;olasi;kotumser\nA;x;1.000;1.200;1.500\n'), { id: 'x', ad: 'x', baslangic: '2026-12-01' });
   assert.equal(r.belirsizSayi, '1.000');
   assert.equal(satirlardanProje(csvOku('kod;ad;iyimser;olasi;kotumser\nA;x;1.5;2,25;3\n'), { id: 'x', ad: 'x', baslangic: '2026-12-01' }).belirsizSayi, undefined);
+});
+
+test('N1: risk geri alınınca şimdiki projeye eklenir', () => {
+  const r = (kod: string, isler: string[]) => ({ kod, ad: kod, olasilik: 0.3, iyimser: 1, olasi: 2, kotumser: 3, isler });
+  const p = proje([is('A', [2, 3, 25])], { riskler: [r('R2', ['A'])] });
+  const g = riskGeriAl(p, r('R1', ['A', 'SILINEN']), 0);
+  assert.deepEqual(g.riskler!.map((x) => [x.kod, x.isler]), [['R1', ['A']], ['R2', ['A']]]);
+  assert.equal(g.isler, p.isler);
+});
+
+test('N2, N6: eskimiş veri tarihi, gelecekte başlangıç ve bugüne sığmayan bitmiş proje', () => {
+  const b = '2026-12-17';
+  const p = proje([is('A', [2, 3, 5], [], bitti(3)), is('B', [4, 5, 8], ['A'])], { baslangic: '2026-11-02', durumTarihi: '2026-11-20' });
+  assert.equal(dogrula(p, b).find((x) => x.kod === 'veri_tarihi_eski')?.deger, '2026-11-20');
+  assert.ok(!kodlar({ ...p, durumTarihi: b }, b).includes('veri_tarihi_eski'));
+  assert.ok(!kodlar({ ...p, isler: [p.isler[0]] }, b).includes('veri_tarihi_eski'), 'bitmiş projenin veri tarihi eskimez');
+  const biten = (g: number, baslangic = '2026-11-16') => proje([is('A', [2, 3, 5], [], bitti(4)), is('B', [4, 5, 8], ['A'], bitti(g))], { baslangic });
+  assert.equal(veriTarihiGerekli(biten(40), b), true);
+  assert.equal(veriTarihiGerekli(biten(6), b), false);
+  assert.deepEqual(dogrula(biten(6, '2026-12-21'), b).find((x) => x.kod === 'baslangic_gelecek')?.isler, ['A', 'B']);
+});
+
+test('N7: termini oynatmayan iş adıyla anılmaz', () => {
+  const p = proje([is('A', [10, 10, 10]), is('B', [1, 2, 3]), is('C', [1, 1, 1], ['A', 'B'])]);
+  assert.equal(enOynatan(simuleEt(p)), null);
+  const r = { kod: 'R1', ad: 'Tedarikçi', olasilik: 0.5, iyimser: 2, olasi: 5, kotumser: 10, isler: ['A'] };
+  assert.equal(enOynatan(simuleEt({ ...p, riskler: [r] }))?.kod, 'R1');
+  assert.equal(enOynatan(simuleEt(ornekProjeler('2026-12-17')[0]))?.kod, 'D');
+});
+
+test('N8: boş süre Excel ve CSV satırına NaN yazılmaz', () => {
+  assert.deepEqual(projedenSatirlar(proje([is('A', [NaN, NaN, NaN], [], bitti(4))]))[0].slice(2, 5), ['', '', '']);
+});
+
+test('N9: "Onay = 3" yedeği okunur, olay öznitelikli etiket reddedilir; değişmeyen proje nesnesi korunur; ters "devam" uyarılır', () => {
+  const yedek = (ad: string) => JSON.stringify({ projeler: [{ id: 'p-1', ad, baslangic: '2026-12-01', isler: [] }] });
+  assert.equal(yedektenOku(yedek('Onay = 3 gün'), () => 'x')[0].ad, 'Onay = 3 gün');
+  for (const k of ['<img src=x onerror=alert(1)>', '<svg/onload=alert(1)>', '<script>', 'a <b class="x" onclick = "y">']) assert.throws(() => yedektenOku(yedek(k), () => 'x'), k);
+  const a = proje([is('A', [2, 3, NaN])]), c = { ...a, id: 'c' };
+  const gelen = JSON.parse(JSON.stringify({ projeler: [a, { ...c, ad: 'yeni' }] })).projeler.map((p: any) => projeTemizle(p, () => 'x'));
+  const s = ayniyiKoru({ projeler: [a, c], ornekDegisiklik: {} }, { projeler: gelen, ornekDegisiklik: {} });
+  assert.equal(s.projeler[0], a);
+  assert.equal(s.projeler[1].ad, 'yeni');
+  assert.ok(kodlar(proje([is('A', [2, 3, 5]), is('B', [2, 3, 5], ['A'], { durum: 'devam' })], { durumTarihi: '2026-12-17' })).includes('devam_ters'));
 });

@@ -30,7 +30,22 @@ export function riskBos(r: Risk): boolean {
  * Bugünün tarihi dışarıdan verilir; çekirdek saate bakmaz.
  */
 export function veriTarihiGerekli(p: Proje, bugunTarih: string): boolean {
-  return !p.durumTarihi && tarihGecerli(p.baslangic) && p.baslangic < bugunTarih && p.isler.some((is) => is.durum !== 'bitti');
+  if (p.durumTarihi || !tarihGecerli(p.baslangic) || p.baslangic >= bugunTarih) return false;
+  return p.isler.some((is) => is.durum !== 'bitti') || bitenSonu(p) > isGunuSay(p.baslangic, bugunTarih, p.tatiller);
+}
+
+/** Bütün işler bittiyse gerçekleşen sürelerle proje sonu (iş günü); süresi eksik ya da bağı bozuk projede 0. */
+function bitenSonu(p: Proje): number {
+  const indeks = new Map(p.isler.map((is, i) => [is.kod, i]));
+  if (!p.isler.every((is) => bittiMi(is) && is.onculler.every((o) => indeks.has(o)))) return 0;
+  const bitis = p.isler.map(() => 0);
+  for (const i of siraBul(p.isler).sira) bitis[i] = Math.max(0, ...p.isler[i].onculler.map((o) => bitis[indeks.get(o)!])) + (p.isler[i].gerceklesen as number);
+  return Math.max(0, ...bitis);
+}
+
+/** Veri tarihi girilmiş ama bugünden eski ve iş sürüyor: kendiliğinden güncellenmez (durumlar da eskidir), uyarılır. */
+export function veriTarihiEski(p: Proje, bugunTarih: string): boolean {
+  return !!p.durumTarihi && tarihGecerli(p.durumTarihi) && p.durumTarihi < bugunTarih && p.isler.some((is) => is.durum !== 'bitti');
 }
 
 export function tarihGecerli(t: string): boolean {
@@ -120,6 +135,11 @@ export function dogrula(p: Proje, bugunTarih?: string): Bulgu[] {
 
   bitenleriDenetle(p, isler, sira.sira, b);
   if (bugunTarih && veriTarihiGerekli(p, bugunTarih)) b.push({ seviye: 'uyari', kod: 'veri_tarihi_yok' });
+  if (bugunTarih && veriTarihiEski(p, bugunTarih)) b.push({ seviye: 'uyari', kod: 'veri_tarihi_eski', deger: p.durumTarihi });
+  if (bugunTarih && p.baslangic > bugunTarih) {
+    const basladi = isler.filter((is) => is.durum === 'bitti' || is.durum === 'devam').map((is) => is.kod);
+    if (basladi.length) b.push({ seviye: 'uyari', kod: 'baslangic_gelecek', isler: basladi, deger: p.baslangic });
+  }
 
   // Aynı sorumluya paralel yürüyebilen iki iş verilmişse ve kaynak kısıtı kapalıysa bunu söyler.
   // Kaynak kısıtı açıksa araç bu işleri zaten sıraya koyar; uyarıya gerek yok.
@@ -162,6 +182,7 @@ function bitenleriDenetle(p: Proje, isler: Is[], sira: number[], b: Bulgu[]): vo
   for (const i of sira) {
     const is = isler[i];
     if (!bittiMi(is)) {
+      if (is.durum === 'devam') for (const o of is.onculler) if (!bittiMi(isler[indeks.get(o)!])) b.push({ seviye: 'uyari', kod: 'devam_ters', isler: [is.kod], deger: o });
       // Kötümser tahminini aşmış devam işi her turda tam veri tarihinde biter; kullanıcı bunu bilmeli
       if (gecen > 0 && is.durum === 'devam' && is.onculler.every((o) => bittiMi(isler[indeks.get(o)!]))) {
         const bas = Math.max(0, ...is.onculler.map((o) => bitis[indeks.get(o)!]));

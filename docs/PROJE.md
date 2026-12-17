@@ -227,10 +227,10 @@ değilse bolluk emer).
 src/cekirdek/
   tipler.ts      Is, Proje, Sonuc, Bulgu tipleri
   rastgele.ts    üreteç, normal, gamma, PERT çekilişi
-  ag.ts          doğrulama (33 bulgu türü), topolojik sıra, ileri/geri geçiş, kaynak kısıtlı geçiş, kritik yol
+  ag.ts          doğrulama (36 bulgu türü), topolojik sıra, ileri/geri geçiş, kaynak kısıtlı geçiş, kritik yol
   simulasyon.ts  Monte Carlo döngüsü, yüzdelik, eğri, histogram, klasik PERT, en olası plan
   senaryo.ts     aynı tohumla önce/sonra
-  duzenle.ts     iş silme (ardıllar silinenin öncüllerine bağlanır) ve kod değiştirme
+  duzenle.ts     iş silme (ardıllar silinenin öncüllerine bağlanır), geri alma (yalnız silinen öğe ve bağları) ve kod değiştirme
   klasik.ts      klasik PERT ile Monte Carlo farkının bu projedeki nedeni
   sapma.ts       biten işlerde gerçekleşen/olası, kalibrasyon göstergesi ve kötümser tamponu önerisi (τ = %10, büzülme κ = 10)
   takvim.ts      iş günü ↔ tarih, tatil listesi, sabit resmî tatiller
@@ -306,7 +306,7 @@ sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör
 | --- | --- | --- |
 | Excel biçimi | `tests/xlsx-bicim.test.ts` (1 test) | Tam sayı `#,##0`, ondalık `#,##0.0`, yüzde; değer saf sayı |
 | Çekirdek | `tests/cekirdek.test.ts` (16 test) | Kapsam sayıları, tek tur elle hesap, tohum, senaryo, 19 bulgu türü, takvim, CSV/Pusula içe aktarma, formül enjeksiyonu, performans |
-| Tarama bulguları | `tests/tarama19.test.ts` (18 test) | Biten iş, veri tarihi, boş risk, iş silme, kod değiştirme, Windows-1254 CSV, iki sekme birleştirme, Excel varsayımları |
+| Tarama bulguları | `tests/tarama19.test.ts` (23 test) | Biten iş, eksik ve eskimiş veri tarihi, geri alma, boş risk, iş silme, kod değiştirme, Windows-1254 CSV, iki sekme birleştirme, Excel varsayımları |
 | Ekran testleri | `tests/ekran/` (ortak araç, kopya değiştirilmez) | `ekran.json`: her ciddi bulgu için bir kural, TR/EN sayı eşitliği, geçersiz giriş, taslak, taşma, dosya, rastgele kullanım; `hoyrat.py` haftalık |
 | Sunucu + MCP | `tests/sunucu.test.ts` (7 test) | CSP ve 6 başlık, satır içi betik yok, dizin gezme (4 deneme), 405/413/415/400/403/429, 6 aracın tamamı, MCP App kaynağı |
 | Tarayıcı | `tests/e2e/gezinti.py` (16 kontrol) | Konsol/CSP hatası yok, sayılar ekranda, senaryo, hata iletisi, CSV ve .xlsx şablon gidiş-dönüş, kötü yedek reddi, kayıttaki betik çalışmıyor, İngilizce, telefonda taşma yok |

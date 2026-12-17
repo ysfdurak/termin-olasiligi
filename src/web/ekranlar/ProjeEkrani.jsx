@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
-import { dogrula, hataVar, veriTarihiGerekli } from '../../cekirdek/ag.ts';
+import { dogrula, hataVar, veriTarihiEski, veriTarihiGerekli } from '../../cekirdek/ag.ts';
+import { bulguMetni } from '../../cekirdek/metin.ts';
 import { bugun } from '../../cekirdek/takvim.ts';
 import { useDil } from '../i18n.js';
 import { useSim } from '../useSim.js';
@@ -11,11 +12,11 @@ import { Nasil } from './Nasil.jsx';
 
 const TURLAR = [1000, 10000, 50000];
 
-function VeriTarihiIste({ yaz }) {
+function VeriTarihiIste({ metin, yaz }) {
   const { t, dil } = useDil();
   return (
     <div className="kart veri-tarihi-iste">
-      <p className="ileti">{t('veri_tarihi_gerek')}</p>
+      <p className="ileti">{metin}</p>
       <button type="button" className="dugme" onClick={yaz}>
         {t('veri_tarihi_yaz', { tarih: tarih(bugun(), dil) })}
       </button>
@@ -27,13 +28,17 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
   const { t, dil } = useDil();
   const [tur, setTur] = useState(10000);
   const senaryo = useRef(null); // sekme değişince senaryo girdisi ve sonucu kaybolmasın
-  const bulgular = useMemo(() => dogrula(proje), [proje]);
+  const [tatilTaslak, setTatilTaslak] = useState(null); // okunamayan tatil satırı sekme değişince kaybolmasın: { metin, kotu }
+  // Veri tarihi uyarıları düğmesiyle birlikte aşağıda ayrıca gösterilir
+  const bulgular = useMemo(() => dogrula(proje, bugun()).filter((b) => !b.kod.startsWith('veri_tarihi_')), [proje]);
   const gecerli = !hataVar(bulgular);
   const sim = useSim(proje, tur, gecerli);
   const alan = (k, v) => guncelle({ ...proje, [k]: v || undefined });
   // Geçmişte başlamış, veri tarihi girilmemiş proje: sonuç yerine bugünün tarihi istenir (yoksa bitiş geçmişe düşer)
   const tarihGerek = veriTarihiGerekli(proje, bugun());
-  const tarihIste = tarihGerek && <VeriTarihiIste yaz={() => alan('durumTarihi', bugun())} />;
+  const tarihIste = tarihGerek && <VeriTarihiIste metin={t(proje.isler.every((i) => i.durum === 'bitti') ? 'veri_tarihi_gerek_bitti' : 'veri_tarihi_gerek')} yaz={() => alan('durumTarihi', bugun())} />;
+  // Eskimiş veri tarihi kendiliğinden değişmez (durumlar da o günden kalmadır): söylenir, kullanıcı bugüne alır
+  const tarihEski = veriTarihiEski(proje, bugun()) && <VeriTarihiIste metin={bulguMetni({ seviye: 'uyari', kod: 'veri_tarihi_eski', deger: tarih(proje.durumTarihi, dil) }, dil)} yaz={() => alan('durumTarihi', bugun())} />;
   const hataSayisi = bulgular.filter((b) => b.seviye === 'hata').length;
 
   return (
@@ -90,8 +95,9 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
           {sim.hesapliyor ? t('hesaplaniyor') : ''}
         </span>
       </nav>
+      {sekme !== 'isler' && gecerli && tarihEski}
       {sekme === 'sonuc' && (tarihIste || <Sonuc proje={proje} sim={sim} bulgular={bulgular} gecerli={gecerli} tur={tur} />)}
-      {sekme === 'isler' && <Isler proje={proje} guncelle={guncelle} bulgular={bulgular} sim={sim} tarihIste={tarihIste} />}
+      {sekme === 'isler' && <Isler proje={proje} guncelle={guncelle} bulgular={bulgular} sim={sim} tarihIste={tarihIste || tarihEski} tatilTaslak={tatilTaslak} setTatilTaslak={setTatilTaslak} />}
       {sekme === 'senaryo' && (tarihIste || <Senaryo bellek={senaryo} proje={proje} sim={sim} gecerli={gecerli} tur={tur} />)}
       {sekme === 'nasil' && (tarihIste || <Nasil proje={proje} sim={sim} gecerli={gecerli} />)}
     </>

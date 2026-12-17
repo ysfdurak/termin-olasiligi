@@ -99,8 +99,10 @@ function tarihli(p: Proje, gun: number) {
   return { gun: yuvarla(gun), tarih: bitisTarihi(p.baslangic, gun, p.tatiller) };
 }
 
+const uyariMetinleri = (p: Proje, dil: 'tr' | 'en') => dogrula(p, bugun()).filter((x) => x.seviye === 'uyari').map((x) => bulguMetni(x, dil));
+
 function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
-  const uyarilar = dogrula(p, bugun()).filter((x) => x.seviye === 'uyari').map((x) => bulguMetni(x, dil));
+  const uyarilar = uyariMetinleri(p, dil);
   const o: Record<string, unknown> = {
     proje: { ad: p.ad, baslangic: p.baslangic, planTarihi: p.planTarihi ?? null, durumTarihi: p.durumTarihi ?? null, isSayisi: p.isler.length },
     birim: p.tatiller?.length ? 'iş günü (hafta sonları ve projenin tatil günleri sayılmaz)' : 'iş günü (hafta sonları sayılmaz)',
@@ -256,7 +258,8 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
       sar('en_riskli_isler', (a: Kaynak & { adet?: number; tur?: number }) => {
         const p = projeAl(a);
         const s = hesapla(p, a.dil || 'tr', a.tur);
-        return metin({ proje: p.ad, p85: tarihli(p, s.p85), isler: riskliler(p, s, a.adet ?? 5) });
+        const uyarilar = uyariMetinleri(p, a.dil || 'tr');
+        return metin({ proje: p.ad, p85: tarihli(p, s.p85), isler: riskliler(p, s, a.adet ?? 5), ...(uyarilar.length ? { uyarilar } : {}) });
       }),
     );
 

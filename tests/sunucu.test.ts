@@ -93,6 +93,17 @@ test('MCP araçları: liste, örnek, bitiş olasılığı (kapsam sayıları), M
   await c.close();
 });
 
+test('MCP: eskimiş veri tarihi uyarılır (bitis_olasiligi ve en_riskli_isler)', async () => {
+  const c = await istemci();
+  const is = (kod: string) => ({ kod, ad: kod, iyimser: 2, olasi: 3, kotumser: 5 });
+  const proje = { ad: 'x', baslangic: '2026-01-05', durumTarihi: '2026-01-20', isler: [is('A')] };
+  for (const name of ['bitis_olasiligi', 'en_riskli_isler']) {
+    const r = json(await c.callTool({ name, arguments: { proje, tur: 1000 } }));
+    assert.ok(r.uyarilar?.some((u: string) => u.startsWith('Veri tarihi eski')), name);
+  }
+  await c.close();
+});
+
 test('MCP: proje_yukle (CSV) → senaryo → güncelle; hatalar kullanıcıya açık ileti', async () => {
   const c = await istemci();
   const csv = 'is_kodu;is_adi;iyimser_gun;olasi_gun;kotumser_gun;onculler\nA;Analiz;2;3;6;\nB;Tasarım;3;5;10;A\nC;Veri;4;6;8;A\nD;Geliştirme;8;10;16;B,C\nE;Test;2;3;7;D';

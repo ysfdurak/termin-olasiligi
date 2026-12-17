@@ -1,5 +1,6 @@
 // Proje takvimi, kaynak kısıtı ve ortak riskler (V2). İşler sekmesinde tablonun altında durur.
 import { useEffect, useState } from 'react';
+import { riskGeriAl } from '../../cekirdek/duzenle.ts';
 import { sayiOku, tarihOku } from '../../cekirdek/ice-aktar.ts';
 import { SINIR, riskBos } from '../../cekirdek/ag.ts';
 import { sabitResmiTatiller } from '../../cekirdek/takvim.ts';
@@ -41,16 +42,17 @@ function Alan({ deger, degis, sayi, etiket, ...kalan }) {
   );
 }
 
-export function Ayarlar({ proje, guncelle, bulgular, tatilKotu: gecersiz, setTatilKotu: setGecersiz }) {
+export function Ayarlar({ proje, guncelle, bulgular, tatilTaslak, setTatilTaslak }) {
+  const gecersiz = tatilTaslak?.kotu || [];
   const { t, dil } = useDil();
-  const [tatilMetni, setTatilMetni] = useState((proje.tatiller || []).join('\n'));
+  const [tatilMetni, setTatilMetni] = useState(tatilTaslak?.metin ?? (proje.tatiller || []).join('\n'));
   const [silinen, setSilinen] = useState(null);
   useEffect(() => {
     // Dışarıdan (ör. "resmî tatilleri ekle") değişirse metni eşitle
     const { gecerli } = tarihleriAyikla(tatilMetni);
     if (gecerli.join() !== (proje.tatiller || []).join()) {
       setTatilMetni((proje.tatiller || []).join('\n'));
-      setGecersiz([]);
+      setTatilTaslak(null);
     }
   }, [proje.tatiller]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -61,7 +63,7 @@ export function Ayarlar({ proje, guncelle, bulgular, tatilKotu: gecersiz, setTat
   const tatilYaz = (metin) => {
     setTatilMetni(metin);
     const { gecerli, gecersiz: kotu } = tarihleriAyikla(metin);
-    setGecersiz(kotu);
+    setTatilTaslak(kotu.length ? { metin, kotu } : null);
     guncelle({ ...proje, tatiller: gecerli.length ? gecerli.slice(0, SINIR.tatil) : undefined });
   };
   const resmiEkle = () => {
@@ -70,10 +72,10 @@ export function Ayarlar({ proje, guncelle, bulgular, tatilKotu: gecersiz, setTat
     const yeni = [...new Set([...(proje.tatiller || []), ...sabitResmiTatiller(yil), ...sabitResmiTatiller(yil + 1)])].filter((d) => d >= proje.baslangic).sort();
     guncelle({ ...proje, tatiller: yeni.slice(0, SINIR.tatil) });
   };
-  const risklerYaz = (r) => (setSilinen(null), guncelle({ ...proje, riskler: r.length ? r : undefined }));
+  const risklerYaz = (r) => guncelle({ ...proje, riskler: r.length ? r : undefined });
   const riskSil = (i) => {
     risklerYaz(riskler.filter((_, j) => j !== i));
-    setSilinen({ metin: t('risk_silindi', { kod: riskler[i].kod }), geriAl: () => risklerYaz(riskler) });
+    setSilinen({ metin: t('risk_silindi', { kod: riskler[i].kod }), risk: riskler[i], sira: i });
   };
   const riskAlan = (i, k, v) => risklerYaz(riskler.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const riskEkle = () => {
@@ -161,7 +163,7 @@ export function Ayarlar({ proje, guncelle, bulgular, tatilKotu: gecersiz, setTat
           </table>
         </div>
       )}
-      <GeriAl silinen={silinen} />
+      <GeriAl metin={silinen?.metin} geriAl={() => (guncelle(riskGeriAl(proje, silinen.risk, silinen.sira)), setSilinen(null))} kapat={() => setSilinen(null)} />
       {riskler.some(riskBos) && <p className="soluk kucuk">{t('risk_bos_not')}</p>}
       {riskler.filter((r) => r.olasilik > 0 && r.olasilik < 0.01).map((r) => (
         <p key={r.kod} className="uyari-metin kucuk">

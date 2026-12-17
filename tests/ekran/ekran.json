@@ -676,6 +676,254 @@
    ]
   },
   {
+   "ad": "N1a: riskin geri alınması aradaki süre ve iş eklemeyi silmez",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 2, \"olasi\": 3, \"kotumser\": 5, \"onculler\": []}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 4, \"olasi\": 5, \"kotumser\": 8, \"onculler\": [\"A\"]}], \"riskler\": [{\"kod\": \"R1\", \"ad\": \"r\", \"olasilik\": 0.3, \"iyimser\": 1, \"olasi\": 2, \"kotumser\": 3, \"isler\": [\"A\"]}]}; p.baslangic = gun(3); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/isler'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const yaz = (w, sec, v) => { const e = w.document.querySelector(sec); const P = e.tagName === 'TEXTAREA' ? w.HTMLTextAreaElement : w.HTMLInputElement; Object.getOwnPropertyDescriptor(P.prototype, 'value').set.call(e, v); e.dispatchEvent(new w.Event('input', {bubbles: true})) }; document.querySelector('.ayarlar .sil').click(); await bekle(200); yaz(window, '.tablo.duzen tbody tr:nth-child(1) td:nth-child(5) input', '25'); await bekle(200); [...document.querySelectorAll('button')].find(b => /İş ekle/.test(b.innerText)).click(); await bekle(200); [...document.querySelectorAll('button')].find(b => b.innerText === 'Geri al').click(); await bekle(400); const p = JSON.parse(localStorage.getItem('termin.v1')).projeler[0]; return Number(p.riskler.length === 1 && p.isler[0].kotumser === 25 && p.isler.length === 3) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N1b: işin geri alınması ad, tatil ve kısıtı eskiye döndürmez",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 2, \"olasi\": 3, \"kotumser\": 5, \"onculler\": []}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 4, \"olasi\": 5, \"kotumser\": 8, \"onculler\": [\"A\"]}, {\"kod\": \"C\", \"ad\": \"İş C\", \"iyimser\": 1, \"olasi\": 2, \"kotumser\": 3, \"onculler\": [\"B\"]}]}; p.baslangic = gun(3); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/isler'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const yaz = (w, sec, v) => { const e = w.document.querySelector(sec); const P = e.tagName === 'TEXTAREA' ? w.HTMLTextAreaElement : w.HTMLInputElement; Object.getOwnPropertyDescriptor(P.prototype, 'value').set.call(e, v); e.dispatchEvent(new w.Event('input', {bubbles: true})) }; document.querySelectorAll('.tablo.duzen .sil')[1].click(); await bekle(200); yaz(window, '.proje-adi', 'Yeni ad'); await bekle(200); yaz(window, '.tatil-alan textarea', '2027-01-01'); await bekle(200); document.querySelector('.secim input').click(); await bekle(200); [...document.querySelectorAll('button')].find(b => b.innerText === 'Geri al').click(); await bekle(400); const p = JSON.parse(localStorage.getItem('termin.v1')).projeler[0]; return Number(p.ad === 'Yeni ad' && p.tatiller.length === 1 && p.kaynakKisiti === true && p.isler.map(i => i.kod + i.onculler).join() === 'A,BA,CB') }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N1c: geri alma öbür sekmenin değişikliğini silmez",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 2, \"olasi\": 3, \"kotumser\": 5, \"onculler\": []}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 4, \"olasi\": 5, \"kotumser\": 8, \"onculler\": [\"A\"]}, {\"kod\": \"C\", \"ad\": \"İş C\", \"iyimser\": 1, \"olasi\": 2, \"kotumser\": 3, \"onculler\": [\"B\"]}]}; p.baslangic = gun(3); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/isler'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const yaz = (w, sec, v) => { const e = w.document.querySelector(sec); const P = e.tagName === 'TEXTAREA' ? w.HTMLTextAreaElement : w.HTMLInputElement; Object.getOwnPropertyDescriptor(P.prototype, 'value').set.call(e, v); e.dispatchEvent(new w.Event('input', {bubbles: true})) }; const w = window.open(location.href); for (let i = 0; i < 40 && !w.document.querySelector('.tablo.duzen tbody input'); i++) await bekle(200); await bekle(500); document.querySelectorAll('.tablo.duzen .sil')[1].click(); await bekle(500); yaz(w, '.tablo.duzen tbody tr:nth-child(1) td:nth-child(5) input', '40'); await bekle(500); [...document.querySelectorAll('button')].find(b => b.innerText === 'Geri al').click(); await bekle(500); w.close(); const p = JSON.parse(localStorage.getItem('termin.v1')).projeler[0]; return Number(p.isler[0].kotumser === 40 && p.isler.length === 3) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N2: eskimiş veri tarihi uyarır, tek tıkla bugüne alınır",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 2, \"olasi\": 3, \"kotumser\": 5, \"onculler\": [], \"durum\": \"bitti\", \"gerceklesen\": 3}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 4, \"olasi\": 5, \"kotumser\": 8, \"onculler\": [\"A\"]}]}; p.baslangic = gun(-45); p.durumTarihi = gun(-27); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/sonuc'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; if (!/Veri tarihi eski/.test(document.body.innerText)) return 0; [...document.querySelectorAll('button')].find(b => /bugün/i.test(b.innerText)).click(); await bekle(900); return Number(!/Veri tarihi eski/.test(document.body.innerText) && tarihe(document.querySelector('.yuzdelik.p85 b').innerText) >= Number(gun(0).replaceAll('-', ''))) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N3: yinelenen kodlu satır silinince bağlar değişmez",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 2, \"olasi\": 3, \"kotumser\": 5, \"onculler\": []}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 4, \"olasi\": 5, \"kotumser\": 8, \"onculler\": [\"A\"]}, {\"kod\": \"C\", \"ad\": \"İş C\", \"iyimser\": 1, \"olasi\": 2, \"kotumser\": 3, \"onculler\": [\"B\"]}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 1, \"olasi\": 2, \"kotumser\": 3, \"onculler\": [\"C\"]}]}; p.baslangic = gun(3); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/isler'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; document.querySelectorAll('.tablo.duzen .sil')[3].click(); await bekle(400); return Number(JSON.parse(localStorage.getItem('termin.v1')).projeler[0].isler.map(i => i.kod + i.onculler).join() === 'A,BA,CB') }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N4: ön izlemede başlangıç boşken veri tarihi uyarısı yok",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "() => { const a = document.querySelector('input[accept*=csv]'), d = new DataTransfer(); d.items.add(new File(['kod;ad;iyimser;olasi;kotumser;durum\\nA;x;2;3;5;Devam\\n'], 'd.csv')); a.files = d.files; a.dispatchEvent(new Event('change', {bubbles: true})); }"
+      },
+      {
+       "bekle": 500
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const k = document.querySelector('.aktarma'); return Number(/gerçek başlangıç/.test(k.innerText) && !/iş günü\\) dolmuş/.test(k.innerText)) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N5: silme iletisi telefonda görünür alanda",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "#/p/ornek-panel/isler",
+     "adimlar": [
+      {
+       "js": "() => { document.querySelectorAll('.tablo.duzen .sil')[8].scrollIntoView({block: 'center'}) }"
+      },
+      {
+       "js": "() => { document.querySelectorAll('.tablo.duzen .sil')[8].click() }"
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const k = [...document.querySelectorAll('button')].find(b => b.innerText === 'Geri al').getBoundingClientRect(); return Number(k.top >= 0 && k.bottom <= innerHeight) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N6a: bitişi geleceğe düşen bitmiş proje tarih ister",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 2, \"olasi\": 3, \"kotumser\": 5, \"onculler\": [], \"durum\": \"bitti\", \"gerceklesen\": 4}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 4, \"olasi\": 5, \"kotumser\": 8, \"onculler\": [\"A\"], \"durum\": \"bitti\", \"gerceklesen\": 40}]}; p.baslangic = gun(-31); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/sonuc'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; return Number(!/tarihinde bitti/.test(document.body.innerText) && /Veri tarihini bugün yap/.test(document.body.innerText)) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N6b: başlangıcı gelecekte olan bitmiş iş uyarılır",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 2, \"olasi\": 3, \"kotumser\": 5, \"onculler\": [], \"durum\": \"bitti\", \"gerceklesen\": 4}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 4, \"olasi\": 5, \"kotumser\": 8, \"onculler\": [\"A\"], \"durum\": \"bitti\", \"gerceklesen\": 6}]}; p.baslangic = gun(4); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/sonuc'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; return Number(/başlangıç tarihi gelecekte/i.test(document.body.innerText)) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N7: yönetici cümlesi oynatanı söyler",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "",
+     "adimlar": [
+      {
+       "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; const p = {\"id\": \"p-t\", \"ad\": \"Deneme\", \"isler\": [{\"kod\": \"A\", \"ad\": \"İş A\", \"iyimser\": 10, \"olasi\": 10, \"kotumser\": 10, \"onculler\": []}, {\"kod\": \"B\", \"ad\": \"İş B\", \"iyimser\": 1, \"olasi\": 2, \"kotumser\": 3, \"onculler\": []}, {\"kod\": \"C\", \"ad\": \"İş C\", \"iyimser\": 1, \"olasi\": 1, \"kotumser\": 1, \"onculler\": [\"A\", \"B\"]}], \"riskler\": [{\"kod\": \"R1\", \"ad\": \"Tedarikçi\", \"olasilik\": 0.5, \"iyimser\": 2, \"olasi\": 5, \"kotumser\": 10, \"isler\": [\"A\"]}]}; p.baslangic = gun(3); localStorage.setItem('termin.v1', JSON.stringify({surum: 1, projeler: [p], ornekDegisiklik: {}})); location.hash = '#/p/p-t/sonuc'; location.reload(); }"
+      },
+      {
+       "bekle": 1300
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; return Number(/en çok R1 · Tedarikçi/.test(document.querySelector('.ozet-cumle').innerText)) }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
+   "ad": "N9: okunamayan tatil sekme değişince durur",
+   "kaynaklar": [
+    {
+     "ad": "ekran",
+     "sayfa": "#/p/ornek-yontem/isler",
+     "adimlar": [
+      {
+       "yaz": [
+        ".tatil-alan textarea",
+        "yılbaşı"
+       ]
+      },
+      {
+       "tikla": ".sekmeler a >> nth=0"
+      },
+      {
+       "tikla": ".sekmeler a >> nth=1"
+      }
+     ],
+     "js": "async () => { const gun = n => new Date(Date.now() + 108e5 + n * 864e5).toISOString().slice(0, 10); const bekle = ms => new Promise(r => setTimeout(r, ms)); const tarihe = t => { const A = {ocak:1,'şubat':2,mart:3,nisan:4,'mayıs':5,haziran:6,temmuz:7,'ağustos':8,'eylül':9,ekim:10,'kasım':11,'aralık':12}; const m = /(\\d{1,2}) ([A-Za-zçğıöşüÇĞİÖŞÜ]+) (\\d{4})/.exec(t); return Number(m[3]) * 10000 + A[m[2].toLocaleLowerCase('tr')] * 100 + Number(m[1]) }; return Number(/Okunamayan tarih: yılbaşı/.test(document.body.innerText) && document.querySelector('.tatil-alan textarea').value === 'yılbaşı') }"
+    },
+    {
+     "ad": "beklenen",
+     "js": "() => 1"
+    }
+   ]
+  },
+  {
    "ad": "F25: ondalık süre Türkçede virgülle görünür",
    "kaynaklar": [
     {
@@ -883,7 +1131,6 @@
   }
  ],
  "hoyrat": {
-  "haric": ".tatil-alan textarea",
   "dosya": [
    {
     "ad": "Excel/CSV yükle",

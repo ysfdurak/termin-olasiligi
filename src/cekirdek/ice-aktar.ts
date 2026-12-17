@@ -267,19 +267,22 @@ export function sablonBasliklari(dil: 'tr' | 'en' = 'tr'): string[] {
   return BASLIK[dil] ?? BASLIK.tr;
 }
 
+/** Boş bırakılmış süre (NaN) hücreye "NaN" yazılmaz. */
+const sayiHucre = (x?: number) => (typeof x === 'number' && Number.isFinite(x) ? x : '');
+
 export function projedenSatirlar(p: Proje, dil: 'tr' | 'en' = 'tr'): (string | number)[][] {
   const durumAd = DURUM_ADI[dil] ?? DURUM_ADI.tr;
   return p.isler.map((is) => [
     is.kod,
     is.ad,
-    is.iyimser,
-    is.olasi,
-    is.kotumser,
+    sayiHucre(is.iyimser),
+    sayiHucre(is.olasi),
+    sayiHucre(is.kotumser),
     is.onculler.join(','),
     is.sorumlu || '',
     is.kategori || '',
     is.durum ? durumAd[is.durum] : '',
-    is.gerceklesen ?? '',
+    sayiHucre(is.gerceklesen),
   ]);
 }
 

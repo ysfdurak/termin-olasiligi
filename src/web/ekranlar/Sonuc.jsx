@@ -14,7 +14,7 @@ import {
 import { bittiMi } from "../../cekirdek/ag.ts";
 import { klasikFark } from "../../cekirdek/klasik.ts";
 import { atlananTatil, bitisTarihi } from "../../cekirdek/takvim.ts";
-import { riskSirasi } from "../../cekirdek/simulasyon.ts";
+import { enOynatan, riskSirasi } from "../../cekirdek/simulasyon.ts";
 import { bulguMetni } from "../../cekirdek/metin.ts";
 import { useDil } from "../i18n.js";
 import { gunTarih, sayi, tamSayi, tarih, yuzde } from "../bicim.js";
@@ -86,7 +86,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   const uyarilar = bulgular.filter((b) => b.seviye === "uyari");
   const enBuyuk = Math.max(s.deterministik, s.pert.p85, s.p85);
 
-  const enRiskli = sirali.find((x) => !x.sabit) || sirali[0];
+  const enRiskli = enOynatan(s);
   // Bütün işler bittiyse olasılık konuşulmaz: gerçekleşen bitiş ve plandan fark söylenir
   const hepsiBitti = proje.isler.every(bittiMi);
   const planFarki = s.plan ? Math.max(1, Math.ceil(s.p50 - 1e-9)) - s.plan.gun : 0;
@@ -112,10 +112,10 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
           olas: yuzde(s.plan.olasilik, dil),
         })
       : "",
-    risk: s.stdSapma > 1e-9 && enRiskli ? t("ozet_risk", { risk: `${enRiskli.kod} · ${isAd[enRiskli.kod].ad}` }) : t("ozet_sabit"),
+    risk: enRiskli ? t("ozet_risk", { risk: enRiskli.ad === enRiskli.kod ? enRiskli.kod : `${enRiskli.kod} · ${enRiskli.ad}` }) : s.stdSapma > 1e-9 ? "" : t("ozet_sabit"),
   });
   // Termini doğrudan etkileyen veri uyarıları tarihlerin hemen altında durur; ötekiler aşağıdaki listede
-  const onemli = uyarilar.filter((b) => ["devam_asti", "sirasi_ters", "gercek_uzun"].includes(b.kod));
+  const onemli = uyarilar.filter((b) => ["baslangic_gelecek", "devam_asti", "devam_ters", "sirasi_ters", "gercek_uzun"].includes(b.kod));
   async function kopyala() {
     try {
       await navigator.clipboard.writeText(ozetCumle);

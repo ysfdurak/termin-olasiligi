@@ -6,7 +6,8 @@ import { DosyaHatasi } from '../cekirdek/ice-aktar.ts';
 
 const ANAHTAR = 'termin.v1';
 export const YEDEK_SINIRI = 2 * 1024 * 1024;
-const ETKIN_HTML = /<\s*script|<\s*iframe|\bon[a-z]+\s*=|javascript:/i;
+// on…= yalnız bir etiketin içinde etkindir: "Onay = 3 gün" adlı iş zararsızdır
+const ETKIN_HTML = /<\s*script|<\s*iframe|<[a-z!/][^>]*\bon[a-z]+\s*=|javascript:/i;
 const KOD = /^[\p{L}\p{N}._-]{1,20}$/u;
 
 function oku() {
@@ -109,6 +110,17 @@ export function birlestir(onceki, yeni, depodaki) {
   for (const id of Object.keys(onceki.ornekDegisiklik)) if (!yeni.ornekDegisiklik[id]) delete ornek[id];
   for (const [id, p] of Object.entries(yeni.ornekDegisiklik)) if (onceki.ornekDegisiklik[id] !== p) ornek[id] = p;
   return { projeler: [...sonuc.values()], ornekDegisiklik: ornek };
+}
+
+/** Öbür sekmeden gelen kayıtta değişmemiş projelerin nesnesi korunur; yoksa buradaki sonuç ve senaryo boşuna silinir. */
+export function ayniyiKoru(eski, yeni) {
+  const esit = (a, b) => a && JSON.stringify(projeTemizle(a, () => a.id)) === JSON.stringify(b);
+  const e = new Map(eski.projeler.map((p) => [p.id, p]));
+  const sec = (a, b) => (esit(a, b) ? a : b);
+  return {
+    projeler: yeni.projeler.map((p) => sec(e.get(p.id), p)),
+    ornekDegisiklik: Object.fromEntries(Object.entries(yeni.ornekDegisiklik).map(([id, p]) => [id, sec(eski.ornekDegisiklik[id], p)])),
+  };
 }
 
 /** Öbür sekme kaydı değiştirince çağrılır. Dönen işlev dinlemeyi bırakır. */

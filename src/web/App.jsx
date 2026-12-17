@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ornekProjeler } from '../cekirdek/ornekler.ts';
 import { DilBaglam, cevirici, dilBul } from './i18n.js';
-import { kaydet, kayitDinle, kayitVarMi, yukle } from './depo.js';
+import { ayniyiKoru, kaydet, kayitDinle, kayitVarMi, yukle } from './depo.js';
 import { ekran, olay, olcumYukle } from './olcum.js';
 import { Projeler } from './ekranlar/Projeler.jsx';
 import { ProjeEkrani } from './ekranlar/ProjeEkrani.jsx';
@@ -55,7 +55,7 @@ export function App() {
   useEffect(
     () =>
       kayitDinle(() => {
-        const k = yukle();
+        const k = ayniyiKoru(sonYazilan.current, yukle());
         sonYazilan.current = k;
         setKayit(k);
       }),

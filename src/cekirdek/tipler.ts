@@ -99,7 +99,10 @@ export interface Bulgu {
     | 'gercek_uzun'
     | 'veri_tarihi_yok'
     | 'cok_sorumlu'
-    | 'devam_asti';
+    | 'devam_asti'
+    | 'devam_ters'
+    | 'veri_tarihi_eski'
+    | 'baslangic_gelecek';
   isler?: string[];
   deger?: string;
 }

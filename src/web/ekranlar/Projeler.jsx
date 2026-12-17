@@ -196,7 +196,7 @@ function AktarmaOnizleme({ r, vazgec, tamam, degis }) {
   const { t, dil } = useDil();
   const basladi = r.proje.isler.some((is) => is.durum === 'bitti' || is.durum === 'devam');
   // Boş başlangıç aşağıda ayrıca isteniyor; hata listesinde yinelenmesin
-  const bulgular = r.eksik.length ? [] : dogrula(r.proje.baslangic ? r.proje : { ...r.proje, baslangic: '2000-01-03' }).filter((b) => r.proje.baslangic || b.kod !== 'gercek_uzun');
+  const bulgular = r.eksik.length ? [] : r.proje.baslangic ? dogrula(r.proje, bugun()) : dogrula({ ...r.proje, baslangic: '2000-01-03', planTarihi: undefined, durumTarihi: undefined });
   const tarihAlani = (k, ad) => (
     <label>
       {ad}

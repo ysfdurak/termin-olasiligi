@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SINIR } from '../../cekirdek/ag.ts';
-import { isSil, kodDegistir } from '../../cekirdek/duzenle.ts';
+import { isGeriAl, isSil, kayitKodu, kodDegistir } from '../../cekirdek/duzenle.ts';
 import { hamSayi } from '../bicim.js';
 import { sayiOku } from '../../cekirdek/ice-aktar.ts';
 import { bugun } from '../../cekirdek/takvim.ts';
@@ -50,15 +50,15 @@ function sonrakiKod(isler) {
   for (let n = 0; ; n++) if (!kodlar.has(harf(n))) return harf(n);
 }
 
-export function Isler({ proje, guncelle, bulgular, sim, tarihIste }) {
+export function Isler({ proje, guncelle, bulgular, sim, tarihIste, tatilTaslak, setTatilTaslak }) {
   const { t } = useDil();
   const [eskiKod, setEskiKod] = useState({});
-  const [silinen, setSilinen] = useState(null);
-  const [tatilKotu, setTatilKotu] = useState([]);
+  const [silinen, setSilinen] = useState(null); // { metin, kayit }
+  const tatilKotu = tatilTaslak?.kotu || [];
   const govde = useRef(null);
   const hataliKod = new Set(bulgular.filter((b) => b.seviye === 'hata').flatMap((b) => b.isler || []));
   const uyariKod = new Set(bulgular.filter((b) => b.seviye === 'uyari').flatMap((b) => b.isler || []));
-  const islerGuncelle = (isler, ek) => (setSilinen(null), guncelle({ ...proje, isler, ...ek }));
+  const islerGuncelle = (isler, ek) => guncelle({ ...proje, isler, ...ek });
   const alan = (i, k, v) => {
     const yeni = proje.isler.slice();
     const is = { ...yeni[i] };
@@ -75,7 +75,11 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste }) {
     const yeni = kodDegistir(proje.isler, i, eskiKod[i]);
     if (!yeni) return; // kod boş ya da yinelenen: eski kod unutulmaz, düzeltilince bağlar yerine oturur
     setEskiKod((m) => ({ ...m, [i]: undefined }));
-    if (yeni !== proje.isler) islerGuncelle(yeni);
+    const eski = eskiKod[i];
+    if (yeni !== proje.isler) {
+      setSilinen((s) => s && { ...s, kayit: kayitKodu(s.kayit, eski, yeni[i].kod) });
+      islerGuncelle(yeni);
+    }
   };
   const ekle = () => {
     olay('is_ekle');
@@ -83,18 +87,12 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste }) {
     islerGuncelle([...proje.isler, { kod: sonrakiKod(proje.isler), ad: '', iyimser: NaN, olasi: NaN, kotumser: NaN, onculler: son ? [son.kod] : [] }]);
   };
   const sil = (i) => {
-    const { isler, riskler } = proje;
-    const { kod } = isler[i];
-    const { isler: kalan, ardillar } = isSil(isler, i);
+    const { proje: yeni, kayit } = isSil(proje, i);
+    const { kod, onculler } = kayit.is;
+    const liste = kayit.baglar.map((b) => b.kod).join(', ');
     setEskiKod({});
-    islerGuncelle(
-      kalan,
-      { riskler: riskler?.map((r) => ({ ...r, isler: r.isler.filter((o) => o !== kod) })) },
-    );
-    setSilinen({
-      metin: ardillar.length ? t(isler[i].onculler.length ? 'is_silindi_baglandi' : 'is_silindi_ardil', { kod, liste: ardillar.join(', '), onc: isler[i].onculler.join(', ') }) : t('is_silindi', { kod }),
-      geriAl: () => islerGuncelle(isler, { riskler }),
-    });
+    guncelle(yeni);
+    setSilinen({ kayit, metin: liste ? t(onculler.length ? 'is_silindi_baglandi' : 'is_silindi_ardil', { kod, liste, onc: onculler.join(', ') }) : t('is_silindi', { kod: kod || '?' }) });
     // Klavyeyle silince odak kaybolmasın: aynı yerdeki satırın, o da yoksa son satırın silme düğmesine geçer
     requestAnimationFrame(() => {
       const d = govde.current?.querySelectorAll('.sil') || [];
@@ -116,9 +114,8 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste }) {
       <section className="kart">
         <p className="soluk kucuk">{t('isler_alt')}</p>
         <div id="is-durumu" aria-live="polite">
-        {eksik.length ? <p className="ileti">{t('sure_eksik', { liste: eksik.map((is) => is.kod).join(', ') })}</p> : hatalar.length ? <Bulgular bulgular={hatalar} baslik={t('hatalar')} /> : tatilKotu.length ? <p className="ileti hata">{t('tatil_gecersiz', { liste: tatilKotu.slice(0, 5).join(', ') })}</p> : tarihIste || <p className="ileti tamam">{t('sorun_yok')}</p>}
+        {eksik.length ? <p className="ileti">{t('sure_eksik', { liste: eksik.map((is) => is.kod).join(', ') })}</p> : hatalar.length ? <Bulgular bulgular={hatalar} baslik={t('hatalar')} /> : tatilKotu.length ? <p className="ileti hata">{t('tatil_gecersiz', { liste: tatilKotu.slice(0, 5).join(', ') })}</p> : tarihIste || <p className="ileti tamam">{uyarilar.length ? t('sorun_yok_uyari', { n: uyarilar.length }) : t('sorun_yok')}</p>}
         </div>
-        <GeriAl silinen={silinen} />
         <div className="tablo-kap" tabIndex={0}>
           <table className="tablo duzen">
             <thead>
@@ -190,9 +187,10 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste }) {
         <button type="button" className="dugme ikincil" onClick={ekle} disabled={proje.isler.length >= 500}>
           + {t('is_ekle')}
         </button>
+        <GeriAl metin={silinen?.metin} geriAl={() => (setEskiKod({}), guncelle(isGeriAl(proje, silinen.kayit)), setSilinen(null))} kapat={() => setSilinen(null)} />
         {uyarilar.length > 0 && <Bulgular bulgular={uyarilar} baslik={t('uyarilar')} />}
       </section>
-      <Ayarlar proje={proje} guncelle={guncelle} bulgular={bulgular} tatilKotu={tatilKotu} setTatilKotu={setTatilKotu} />
+      <Ayarlar proje={proje} guncelle={guncelle} bulgular={bulgular} tatilTaslak={tatilTaslak} setTatilTaslak={setTatilTaslak} />
       {!hatalar.length && (
         <section className="kart">
           <h2>{t('ag_baslik')}</h2>
