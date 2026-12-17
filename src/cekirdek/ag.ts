@@ -1,5 +1,6 @@
 // İş ağı: doğrulama, sıralama (topolojik), kritik yol.
-import type { Bulgu, Is, Proje } from './tipler.ts';
+import { gecenIsGunu, isGunuSay } from './takvim.ts';
+import type { Bulgu, Is, Proje, Risk } from './tipler.ts';
 
 export const SINIR = { is: 500, oncul: 30, sure: 5000, kodUzunluk: 20, adUzunluk: 120, tatil: 400, risk: 30 } as const;
 const KOD_BICIM = /^[\p{L}\p{N}._-]{1,20}$/u;
@@ -19,6 +20,19 @@ export function ucNokta(is: Is): [number, number, number] {
   return [is.iyimser, is.olasi, is.kotumser];
 }
 
+/** Henüz doldurulmamış risk satırı: hesaba girmez, hata da sayılmaz (yarım dolu satır hatadır). */
+export function riskBos(r: Risk): boolean {
+  return [r?.olasilik, r?.iyimser, r?.olasi, r?.kotumser].every((x) => !Number.isFinite(x));
+}
+
+/**
+ * Proje geçmişte başlamış, bitmemiş iş var ama veri tarihi yok: hesap bitmemiş işleri geçmişe yazar.
+ * Bugünün tarihi dışarıdan verilir; çekirdek saate bakmaz.
+ */
+export function veriTarihiGerekli(p: Proje, bugunTarih: string): boolean {
+  return !p.durumTarihi && tarihGecerli(p.baslangic) && p.baslangic < bugunTarih && p.isler.some((is) => is.durum !== 'bitti');
+}
+
 export function tarihGecerli(t: string): boolean {
   if (!TARIH.test(t)) return false;
   const d = new Date(t + 'T00:00:00Z');
@@ -28,8 +42,9 @@ export function tarihGecerli(t: string): boolean {
 /**
  * Projeyi denetler. Hata varsa simülasyon çalışmaz; uyarılar yalnızca gösterilir.
  * Kurallar kapsam dokümanındaki "Doğrulama kuralları" bölümünden.
+ * `bugunTarih` verilirse eksik veri tarihi de uyarılır.
  */
-export function dogrula(p: Proje): Bulgu[] {
+export function dogrula(p: Proje, bugunTarih?: string): Bulgu[] {
   const b: Bulgu[] = [];
   const isler = Array.isArray(p?.isler) ? p.isler : [];
   if (!isler.length) return [{ seviye: 'hata', kod: 'bos_proje' }];
@@ -66,6 +81,8 @@ export function dogrula(p: Proje): Bulgu[] {
     if (bittiMi(is)) {
       if ((is.gerceklesen as number) < 0) b.push({ seviye: 'hata', kod: 'negatif', isler: [kod] });
       else if ((is.gerceklesen as number) > SINIR.sure) b.push({ seviye: 'hata', kod: 'cok_buyuk', isler: [kod], deger: String(SINIR.sure) });
+    } else if (is.durum === 'bitti') {
+      b.push({ seviye: 'hata', kod: 'bitti_sure_yok', isler: [kod] });
     } else if (ucu.some((x) => typeof x !== 'number' || !Number.isFinite(x))) {
       b.push({ seviye: 'hata', kod: 'sayi_degil', isler: [kod] });
     } else if (ucu.some((x) => x < 0)) {
@@ -101,9 +118,17 @@ export function dogrula(p: Proje): Bulgu[] {
     if (kopuk.length) b.push({ seviye: 'uyari', kod: 'kopuk', isler: kopuk });
   }
 
+  bitenleriDenetle(p, isler, sira.sira, b);
+  if (bugunTarih && veriTarihiGerekli(p, bugunTarih)) b.push({ seviye: 'uyari', kod: 'veri_tarihi_yok' });
+
   // Aynı sorumluya paralel yürüyebilen iki iş verilmişse ve kaynak kısıtı kapalıysa bunu söyler.
   // Kaynak kısıtı açıksa araç bu işleri zaten sıraya koyar; uyarıya gerek yok.
-  if (p.kaynakKisiti) return b;
+  if (p.kaynakKisiti) {
+    // Sorumlu hücresi tek kaynak sayılır; "Ali, Veli" yazılırsa Ali başka işte aynı anda çalışabilir görünür.
+    const cok = isler.filter((is) => !bittiMi(is) && /[,;/&+]/.test(is.sorumlu || ''));
+    if (cok.length) b.push({ seviye: 'uyari', kod: 'cok_sorumlu', isler: cok.map((is) => is.kod), deger: cok[0].sorumlu });
+    return b;
+  }
   const atalar = ataKumeleri(isler, sira.sira);
   const sorumluya = new Map<string, Is[]>();
   for (const is of isler) {
@@ -124,6 +149,41 @@ export function dogrula(p: Proje): Bulgu[] {
   return b;
 }
 
+/**
+ * Biten işler kendi içinde tutarlı mı: öncülü bitmeden bitmiş iş ve veri tarihine kadar geçen süreye sığmayan
+ * gerçekleşen süre. Hesap ikisinde de biten işi geleceğe taşımaz; uyarı verinin düzeltilmesi için.
+ */
+function bitenleriDenetle(p: Proje, isler: Is[], sira: number[], b: Bulgu[]): void {
+  const indeks = new Map(isler.map((is, i) => [is.kod, i]));
+  const ust = p.durumTarihi ? isGunuSay(p.baslangic, p.durumTarihi, p.tatiller) : Infinity;
+  const gecen = p.durumTarihi ? gecenIsGunu(p.baslangic, p.durumTarihi, p.tatiller) : 0;
+  const bitis = new Float64Array(isler.length);
+  const uzun: string[] = [];
+  for (const i of sira) {
+    const is = isler[i];
+    if (!bittiMi(is)) {
+      // Kötümser tahminini aşmış devam işi her turda tam veri tarihinde biter; kullanıcı bunu bilmeli
+      if (gecen > 0 && is.durum === 'devam' && is.onculler.every((o) => bittiMi(isler[indeks.get(o)!]))) {
+        const bas = Math.max(0, ...is.onculler.map((o) => bitis[indeks.get(o)!]));
+        if (bas + is.kotumser <= gecen) b.push({ seviye: 'uyari', kod: 'devam_asti', isler: [is.kod], deger: String(gecen) });
+      }
+      continue;
+    }
+    let bas = 0;
+    for (const o of is.onculler) {
+      const j = indeks.get(o)!;
+      if (bittiMi(isler[j])) bas = Math.max(bas, bitis[j]);
+      else b.push({ seviye: 'uyari', kod: 'sirasi_ters', isler: [is.kod], deger: o });
+    }
+    bitis[i] = bas + (is.gerceklesen as number);
+    if (bitis[i] > ust + 1e-9) {
+      uzun.push(is.kod);
+      bitis[i] = ust;
+    }
+  }
+  if (uzun.length) b.push({ seviye: 'uyari', kod: 'gercek_uzun', isler: uzun, deger: String(ust) });
+}
+
 /** Ortak risklerin denetimi: kod, olasılık, üç noktalı gecikme ve etkilenen işler. */
 function riskDenetle(p: Proje, kodlar: Map<string, number>, b: Bulgu[]): void {
   const riskler = Array.isArray(p.riskler) ? p.riskler : [];
@@ -140,6 +200,10 @@ function riskDenetle(p: Proje, kodlar: Map<string, number>, b: Bulgu[]): void {
       continue;
     }
     gorulen.add(kod);
+    if (riskBos(r)) {
+      b.push({ seviye: 'uyari', kod: 'risk_eksik', isler: [kod] });
+      continue;
+    }
     if (typeof r.olasilik !== 'number' || !(r.olasilik >= 0 && r.olasilik <= 1)) b.push({ seviye: 'hata', kod: 'risk_olasilik', isler: [kod] });
     const u = [r.iyimser, r.olasi, r.kotumser];
     if (u.some((x) => typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > SINIR.sure) || !(r.iyimser <= r.olasi && r.olasi <= r.kotumser)) {
@@ -205,6 +269,8 @@ export interface Ag {
   /** Veri tarihi sınırı: bitmemiş iş bu günden önce başlayamaz (bekliyor) ya da bitemez (devam). */
   basAlt: Float64Array;
   bitAlt: Float64Array;
+  /** Biten iş bu günden sonra bitmiş olamaz (veri tarihi dahil geçen iş günü); bitmemiş işte sonsuz. */
+  bitUst: Float64Array;
   /** Kaynak kısıtı açıksa işin sorumlusunun sırası, yoksa −1. Biten işler kaynak tutmaz. */
   kaynak: Int32Array;
   kaynakSayisi: number;
@@ -212,12 +278,14 @@ export interface Ag {
   sirada: Int32Array;
 }
 
-export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false): Ag {
+/** `bitenUst`: veri tarihi (dahil) kadar geçen iş günü. Biten iş bundan sonra bitmiş olamaz. */
+export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst = Infinity): Ag {
   const n = isler.length;
   const indeks = new Map(isler.map((is, i) => [is.kod, i]));
   const { sira, tamam } = siraBul(isler);
   if (!tamam) throw new Error('Bağımlılıklar döngü içeriyor.');
-  const oncul = isler.map((is) => is.onculler.map((o) => indeks.get(o)!));
+  // Biten iş, bitmemiş öncülünü bekleyemez: gerçekte sıra dışı yapılmıştır. O bağ hesaba girmez (dogrula uyarır).
+  const oncul = isler.map((is) => is.onculler.map((o) => indeks.get(o)!).filter((o) => !bittiMi(is) || bittiMi(isler[o])));
   const ardil: number[][] = isler.map(() => []);
   oncul.forEach((l, i) => l.forEach((o) => ardil[o].push(i)));
   const a = new Float64Array(n);
@@ -226,7 +294,9 @@ export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false): Ag {
   const sabit = new Uint8Array(n);
   const basAlt = new Float64Array(n);
   const bitAlt = new Float64Array(n);
+  const bitUst = new Float64Array(n).fill(Infinity);
   isler.forEach((is, i) => {
+    if (bittiMi(is)) bitUst[i] = bitenUst;
     if (gecenGun > 0 && !bittiMi(is)) {
       if (is.durum === 'devam') bitAlt[i] = gecenGun;
       else basAlt[i] = gecenGun;
@@ -249,7 +319,7 @@ export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false): Ag {
   }
   const sirada = new Int32Array(n);
   sira.forEach((i, k) => (sirada[i] = k));
-  return { n, kod: isler.map((x) => x.kod), ad: isler.map((x) => x.ad), sira, oncul, ardil, a, m, b, sabit, basAlt, bitAlt, kaynak, kaynakSayisi: kaynakNo.size, sirada };
+  return { n, kod: isler.map((x) => x.kod), ad: isler.map((x) => x.ad), sira, oncul, ardil, a, m, b, sabit, basAlt, bitAlt, bitUst, kaynak, kaynakSayisi: kaynakNo.size, sirada };
 }
 
 /** Kaynak kısıtlı geçiş için her turda yeniden kullanılan diziler (döngüde bellek ayırmamak için). */
@@ -311,7 +381,7 @@ export function gecisKaynakli(ag: Ag, sure: Float64Array, es: Float64Array, ef: 
       if (once >= 0) t.sonraki[once] = i;
     }
     es[i] = bas;
-    ef[i] = Math.max(bas + sure[i], ag.bitAlt[i]);
+    ef[i] = Math.min(Math.max(bas + sure[i], ag.bitAlt[i]), ag.bitUst[i]);
     if (r >= 0) {
       t.serbest[r] = ef[i];
       t.sonIs[r] = i;
@@ -346,7 +416,7 @@ export function gecis(ag: Ag, sure: Float64Array, es: Float64Array, ef: Float64A
     let bas = ag.basAlt[i];
     for (const o of ag.oncul[i]) if (ef[o] > bas) bas = ef[o];
     es[i] = bas;
-    ef[i] = Math.max(bas + sure[i], ag.bitAlt[i]);
+    ef[i] = Math.min(Math.max(bas + sure[i], ag.bitAlt[i]), ag.bitUst[i]);
     if (ef[i] > toplam) toplam = ef[i];
   }
   for (let k = ag.sira.length - 1; k >= 0; k--) {

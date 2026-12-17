@@ -33,7 +33,7 @@ export function kalibrasyonYorumu(s: SapmaSatiri | null): { durum: 'az-veri' | '
   if (s.aralikIcinde >= 0.8 && s.ustuneTasan <= 0.1) {
     return { durum: 'iyi', metin: `Biten ${s.adet} işin ${yuzde(s.aralikIcinde)}'i tahmin aralığında kaldı; olasılıklar güvenilir görünüyor.` };
   }
-  return { durum: 'dar', metin: `Biten ${s.adet} işin yalnız ${yuzde(s.aralikIcinde)}'i tahmin aralığında kaldı, ${yuzde(s.ustuneTasan)}'i kötümser tahmini aştı. Aralıklar dar girilmiş: gösterilen olasılıklar iyimser. Kötümser tahminleri genişlet ya da "%30 iyimser ekip" senaryosunu dene.` };
+  return { durum: 'dar', metin: `Biten ${s.adet} işin yalnız ${yuzde(s.aralikIcinde)}'i tahmin aralığında kaldı, ${yuzde(s.ustuneTasan)}'i kötümser tahmini aştı. Aralıklar dar girilmiş: gösterilen olasılıklar iyimser. Kötümser tahminleri genişlet; ne kadar genişleteceğini kötümser tamponu önerisi söyler.` };
 }
 
 export function tahminSapmasi(p: Proje): { toplam: SapmaSatiri | null; kategoriler: SapmaSatiri[] } {

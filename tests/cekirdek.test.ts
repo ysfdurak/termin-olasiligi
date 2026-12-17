@@ -52,13 +52,12 @@ test('Yöntem örneği: kapsam dokümanının sayıları (±0,2 gün)', () => {
   assert.equal([...s.isler].sort((a, b) => b.duyarlilik - a.duyarlilik)[0].kod, 'D');
 });
 
-test('Aynı tohum = aynı sonuç; varsayılan tohum proje kimliğinden', () => {
+test('Aynı tohum = aynı sonuç; kimlik değişince (kopya, yedek) sonuç değişmez', () => {
   const a = simuleEt(YONTEM, { tur: 5000 });
   const b = simuleEt(structuredClone(YONTEM), { tur: 5000 });
   assert.equal(a.p85, b.p85);
   assert.equal(a.tohum, b.tohum);
-  const c = simuleEt({ ...YONTEM, id: 'baska' }, { tur: 5000 });
-  assert.notEqual(a.tohum, c.tohum);
+  for (const id of ['baska', 'p-1', 'mcp-x']) assert.equal(simuleEt({ ...YONTEM, id }, { tur: 5000 }).p85, a.p85, id);
 });
 
 test('Tek tur elle kontrol: D, B ile C\'den uzun olanı bekler', () => {
