@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   tahminSapmasi,
   kalibrasyonYorumu,
@@ -8,9 +8,13 @@ import {
 } from "../../cekirdek/sapma.ts";
 import {
   csvYaz,
-  SABLON_BASLIKLARI,
+  sablonBasliklari,
   projedenSatirlar,
 } from "../../cekirdek/ice-aktar.ts";
+import { bittiMi } from "../../cekirdek/ag.ts";
+import { klasikFark } from "../../cekirdek/klasik.ts";
+import { atlananTatil, bitisTarihi } from "../../cekirdek/takvim.ts";
+import { riskSirasi } from "../../cekirdek/simulasyon.ts";
 import { bulguMetni } from "../../cekirdek/metin.ts";
 import { useDil } from "../i18n.js";
 import { gunTarih, sayi, tamSayi, tarih, yuzde } from "../bicim.js";
@@ -21,18 +25,22 @@ import { olay } from "../olcum.js";
 import { senaryoHesapla } from "../useSim.js";
 import { suresiEksik } from "../depo.js";
 
+// 500 işte aynı sorumlu yüz binden çok çakışma uyarısı üretir; hepsini çizmek sayfayı dondurur
+const EN_COK_BULGU = 30;
+
 export function Bulgular({ bulgular, baslik }) {
-  const { dil } = useDil();
+  const { dil, t } = useDil();
   if (!bulgular.length) return null;
   return (
     <div className="bulgu-kutu">
       {baslik && <h3>{baslik}</h3>}
       <ul className="bulgular">
-        {bulgular.map((b, i) => (
+        {bulgular.slice(0, EN_COK_BULGU).map((b, i) => (
           <li key={i} className={b.seviye}>
             {bulguMetni(b, dil)}
           </li>
         ))}
+        {bulgular.length > EN_COK_BULGU && <li>{t("bulgu_daha", { n: bulgular.length - EN_COK_BULGU })}</li>}
       </ul>
     </div>
   );
@@ -71,10 +79,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   const s = sim.sonuc;
   if (!s) return <div className="kart yukleniyor">{t("hesaplaniyor")}</div>;
   const isAd = Object.fromEntries(proje.isler.map((i) => [i.kod, i]));
-  const sirali = [...s.isler]
-    .filter((x) => isAd[x.kod])
-    .sort((a, b) => b.duyarlilik - a.duyarlilik || b.kritiklik - a.kritiklik);
-  const gorunen = tumu ? sirali : sirali.slice(0, 8);
+  const sirali = riskSirasi(s.isler.filter((x) => isAd[x.kod]));
   const sapma = tahminSapmasi(proje);
   const tampon = tamponOnerisi(proje);
   const tamponK = new Map(tampon.kategoriler.map((k) => [k.kategori, k]));
@@ -82,7 +87,22 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   const enBuyuk = Math.max(s.deterministik, s.pert.p85, s.p85);
 
   const enRiskli = sirali.find((x) => !x.sabit) || sirali[0];
-  const ozetCumle = t("ozet_cumle", {
+  // Bütün işler bittiyse olasılık konuşulmaz: gerçekleşen bitiş ve plandan fark söylenir
+  const hepsiBitti = proje.isler.every(bittiMi);
+  const planFarki = s.plan ? Math.max(1, Math.ceil(s.p50 - 1e-9)) - s.plan.gun : 0;
+  const bittiCumle =
+    hepsiBitti &&
+    t("bitti_cumle", { ad: proje.ad, tarih: gunTarih(proje, s.p50, dil, true), gun: sayi(s.p50, dil) }) +
+      (s.plan
+        ? " " +
+          t(planFarki > 0 ? "bitti_gec" : planFarki < 0 ? "bitti_erken" : "bitti_gununde", {
+            n: Math.abs(planFarki),
+            tarih: tarih(proje.planTarihi, dil),
+          })
+        : "");
+  const tatilSayisi = atlananTatil(proje.baslangic, bitisTarihi(proje.baslangic, s.p95, proje.tatiller), proje.tatiller);
+  const klasik = klasikFark(proje, s);
+  const ozetCumle = bittiCumle || t("ozet_cumle", {
     ad: proje.ad,
     p85: gunTarih(proje, s.p85, dil, true),
     p50: gunTarih(proje, s.p50, dil, true),
@@ -92,8 +112,10 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
           olas: yuzde(s.plan.olasilik, dil),
         })
       : "",
-    risk: enRiskli ? `${enRiskli.kod} · ${isAd[enRiskli.kod].ad}` : "—",
+    risk: s.stdSapma > 1e-9 && enRiskli ? t("ozet_risk", { risk: `${enRiskli.kod} · ${isAd[enRiskli.kod].ad}` }) : t("ozet_sabit"),
   });
+  // Termini doğrudan etkileyen veri uyarıları tarihlerin hemen altında durur; ötekiler aşağıdaki listede
+  const onemli = uyarilar.filter((b) => ["devam_asti", "sirasi_ters", "gercek_uzun"].includes(b.kod));
   async function kopyala() {
     try {
       await navigator.clipboard.writeText(ozetCumle);
@@ -111,7 +133,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   function csv() {
     olay("disa_aktar");
     indir(
-      new Blob([csvYaz(SABLON_BASLIKLARI, projedenSatirlar(proje))], {
+      new Blob([csvYaz(sablonBasliklari(dil), projedenSatirlar(proje, dil))], {
         type: "text/csv;charset=utf-8",
       }),
       dosyaAdi(proje.ad) + ".csv",
@@ -121,7 +143,9 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   return (
     <div className={"sonuc" + (sim.hesapliyor ? " eskiyor" : "")}>
       <section className="kart manset">
-        {s.plan ? (
+        {hepsiBitti ? (
+          <p className="plan-cumle">{t("bitti_baslik")}</p>
+        ) : s.plan ? (
           <p className="plan-cumle">
             {t("plan_cumle", {
               tarih: tarih(proje.planTarihi, dil, true),
@@ -134,6 +158,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
         ) : (
           <p className="soluk">{t("plan_yok")}</p>
         )}
+        {!hepsiBitti && (
         <div className="yuzdelikler">
           {[
             ["p50", s.p50],
@@ -150,7 +175,8 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
             </div>
           ))}
         </div>
-        {s.gecenGun !== undefined && (
+        )}
+        {!hepsiBitti && s.gecenGun !== undefined && (
           <p className="soluk kucuk">
             {t("veri_tarihi_not", {
               tarih: tarih(proje.durumTarihi, dil),
@@ -158,18 +184,18 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
             })}
           </p>
         )}
-        {(s.kaynakKisiti || proje.tatiller?.length || s.riskler) && (
+        {(s.kaynakKisiti || tatilSayisi > 0 || s.riskler) && (
           <p className="soluk kucuk hesap-kapsam">
             {[
               s.kaynakKisiti && t("kapsam_kaynak"),
-              proje.tatiller?.length &&
-                t("kapsam_tatil", { n: proje.tatiller.length }),
+              tatilSayisi > 0 && t("kapsam_tatil", { n: tatilSayisi }),
               s.riskler && t("kapsam_risk", { n: s.riskler.length }),
             ]
               .filter(Boolean)
               .join(" · ")}
           </p>
         )}
+        {!hepsiBitti && <Bulgular bulgular={onemli} />}
         <div className="ozet-cumle">
           <span className="ozet-etiket">{t("ozet_baslik")}</span>
           <p>{ozetCumle}</p>
@@ -184,6 +210,9 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
         </div>
       </section>
 
+      {hepsiBitti && <Bulgular bulgular={uyarilar} baslik={t("uyarilar")} />}
+      {!hepsiBitti && (
+      <>
       <section className="kart">
         <h2>{t("egri_baslik")}</h2>
         <Egri proje={proje} sonuc={s} />
@@ -203,8 +232,8 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
                 </tr>
               </thead>
               <tbody>
-                {gorunen.map((x) => (
-                  <tr key={x.kod}>
+                {sirali.map((x, i) => (
+                  <tr key={x.kod} className={i >= 8 && !tumu ? "yalniz-baski" : undefined}>
                     <td>
                       <span className="kod-rozet">{x.kod}</span> {isAd[x.kod].ad}
                       {x.sabit && (
@@ -224,7 +253,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
                           style={{ width: `${Math.max(0, x.duyarlilik) * 100}%` }}
                         />
                       </span>
-                      {sayi(x.duyarlilik, dil, 2)}
+                      <span className="cubuk-deger">{sayi(x.duyarlilik, dil, 2)}</span>
                     </td>
                     <td className="sayi">
                       <span className="cubuk-hucre">
@@ -233,7 +262,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
                           style={{ width: `${x.kritiklik * 100}%` }}
                         />
                       </span>
-                      {yuzde(x.kritiklik, dil)}
+                      <span className="cubuk-deger">{yuzde(x.kritiklik, dil)}</span>
                     </td>
                   </tr>
                 ))}
@@ -246,7 +275,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
               className="dugme metin"
               onClick={() => setTumu(!tumu)}
             >
-              {tumu ? "−" : `+ ${sirali.length - 8}`}
+              {tumu ? t("daha_az") : t("daha_goster", { n: sirali.length - 8 })}
             </button>
           )}
         </section>
@@ -260,7 +289,12 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
               ["klasik_mc", s.p85],
             ].map(([k, v]) => (
               <div key={k} className={"kiyas-satir " + k}>
-                <span>{t(k)}</span>
+                <span>
+                  {t(k)}
+                  {k === "klasik_pert" && (s.kaynakKisiti || s.riskler) && (
+                    <span className="soluk kucuk"> {t("klasik_gormez")}</span>
+                  )}
+                </span>
                 <span className="kiyas-cubuk">
                   <span style={{ width: `${(v / enBuyuk) * 100}%` }} />
                 </span>
@@ -268,12 +302,20 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
               </div>
             ))}
           </div>
-          <p className="kucuk">{t("klasik_aciklama")}</p>
-          <Bulgular bulgular={uyarilar} baslik={t("uyarilar")} />
+          <p className="kucuk">
+            {[
+              t("klasik_" + klasik.durum, { n: sayi(Math.abs(klasik.fark), dil) }),
+              ...klasik.nedenler.map((n) => t("klasik_neden_" + n)),
+            ].join(" ")}
+          </p>
+          <Bulgular bulgular={uyarilar.filter((b) => !onemli.includes(b))} baslik={t("uyarilar")} />
         </section>
       </div>
 
-      {s.riskler && (
+      </>
+      )}
+
+      {!hepsiBitti && s.riskler && (
         <section className="kart">
           <h2>{t("risk_sonuc_baslik")}</h2>
           <p className="soluk kucuk">{t("risk_sonuc_alt")}</p>
@@ -413,6 +455,7 @@ function TamponKutusu({ proje, tampon, tur, t, dil }) {
   const [calisiyor, setCalisiyor] = useState(false);
   const degisiklikler = kalibrasyonDegisiklikleri(proje, tampon);
   const g = tampon.genel;
+  useEffect(() => setSonuc(null), [proje, tur]);
   async function dene() {
     setCalisiyor(true);
     try {

@@ -1,25 +1,31 @@
 // Proje takvimi, kaynak kısıtı ve ortak riskler (V2). İşler sekmesinde tablonun altında durur.
 import { useEffect, useState } from 'react';
-import { sayiOku } from '../../cekirdek/ice-aktar.ts';
-import { tarihGecerli, SINIR } from '../../cekirdek/ag.ts';
+import { sayiOku, tarihOku } from '../../cekirdek/ice-aktar.ts';
+import { SINIR, riskBos } from '../../cekirdek/ag.ts';
 import { sabitResmiTatiller } from '../../cekirdek/takvim.ts';
 import { useDil } from '../i18n.js';
+import { GeriAl } from '../bilesenler/GeriAl.jsx';
+import { hamSayi } from '../bicim.js';
 import { olay } from '../olcum.js';
 
 /** Satır satır ya da virgülle yazılmış tarihleri ayıklar; geçersizleri ayrı döner. */
 function tarihleriAyikla(metin) {
   const parcalar = metin.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
-  const gecerli = [...new Set(parcalar.filter(tarihGecerli))].sort();
-  const gecersiz = parcalar.filter((x) => !tarihGecerli(x));
+  // 2027-01-01 ve 01.01.2027 okunur; arkasına başka şey yapışmışsa (2027-01-01x) geçersizdir
+  const oku = (x) => (/^(\d{4}-\d{2}-\d{2}|\d{1,2}[./]\d{1,2}[./]\d{4})$/.test(x) ? tarihOku(x) : undefined);
+  const gecerli = [...new Set(parcalar.map(oku).filter(Boolean))].sort();
+  const gecersiz = parcalar.filter((x) => !oku(x));
   return { gecerli, gecersiz };
 }
 
 /** Düzenlenirken bozulmayan metin hücresi (İşler tablosundaki gibi). */
 function Alan({ deger, degis, sayi, etiket, ...kalan }) {
-  const goster = (v) => (v === undefined || v === null || (typeof v === 'number' && Number.isNaN(v)) ? '' : String(v));
+  const { dil } = useDil();
+  const goster = (v) => (typeof v === 'number' ? hamSayi(v, dil) : String(v ?? ''));
+  const oku = (m) => sayiOku(m.replace('%', '')); // "%30" da yazılabilir
   const [metin, setMetin] = useState(goster(deger));
   useEffect(() => {
-    if (sayi ? sayiOku(metin) !== deger && !(Number.isNaN(deger) && metin.trim()) : metin !== goster(deger)) setMetin(goster(deger));
+    if (sayi ? oku(metin) !== deger && !(Number.isNaN(deger) && metin.trim()) : metin !== goster(deger)) setMetin(goster(deger));
   }, [deger]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <input
@@ -29,20 +35,23 @@ function Alan({ deger, degis, sayi, etiket, ...kalan }) {
       inputMode={sayi ? 'decimal' : undefined}
       onChange={(e) => {
         setMetin(e.target.value);
-        degis(sayi ? (sayiOku(e.target.value) ?? NaN) : e.target.value);
+        degis(sayi ? (oku(e.target.value) ?? NaN) : e.target.value);
       }}
     />
   );
 }
 
-export function Ayarlar({ proje, guncelle, bulgular }) {
-  const { t } = useDil();
+export function Ayarlar({ proje, guncelle, bulgular, tatilKotu: gecersiz, setTatilKotu: setGecersiz }) {
+  const { t, dil } = useDil();
   const [tatilMetni, setTatilMetni] = useState((proje.tatiller || []).join('\n'));
-  const [gecersiz, setGecersiz] = useState([]);
+  const [silinen, setSilinen] = useState(null);
   useEffect(() => {
     // Dışarıdan (ör. "resmî tatilleri ekle") değişirse metni eşitle
     const { gecerli } = tarihleriAyikla(tatilMetni);
-    if (gecerli.join() !== (proje.tatiller || []).join()) setTatilMetni((proje.tatiller || []).join('\n'));
+    if (gecerli.join() !== (proje.tatiller || []).join()) {
+      setTatilMetni((proje.tatiller || []).join('\n'));
+      setGecersiz([]);
+    }
   }, [proje.tatiller]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const riskler = proje.riskler || [];
@@ -61,15 +70,18 @@ export function Ayarlar({ proje, guncelle, bulgular }) {
     const yeni = [...new Set([...(proje.tatiller || []), ...sabitResmiTatiller(yil), ...sabitResmiTatiller(yil + 1)])].filter((d) => d >= proje.baslangic).sort();
     guncelle({ ...proje, tatiller: yeni.slice(0, SINIR.tatil) });
   };
-  const risklerYaz = (r) => guncelle({ ...proje, riskler: r.length ? r : undefined });
+  const risklerYaz = (r) => (setSilinen(null), guncelle({ ...proje, riskler: r.length ? r : undefined }));
+  const riskSil = (i) => {
+    risklerYaz(riskler.filter((_, j) => j !== i));
+    setSilinen({ metin: t('risk_silindi', { kod: riskler[i].kod }), geriAl: () => risklerYaz(riskler) });
+  };
   const riskAlan = (i, k, v) => risklerYaz(riskler.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const riskEkle = () => {
     olay('risk_ekle');
     const kodlar = new Set(riskler.map((r) => r.kod));
     let n = riskler.length + 1;
     while (kodlar.has('R' + n)) n++;
-    const kritik = proje.isler.slice(-2).map((i) => i.kod);
-    risklerYaz([...riskler, { kod: 'R' + n, ad: '', olasilik: 0.3, iyimser: 2, olasi: 4, kotumser: 8, isler: kritik }]);
+    risklerYaz([...riskler, { kod: 'R' + n, ad: '', olasilik: NaN, iyimser: NaN, olasi: NaN, kotumser: NaN, isler: [] }]);
   };
 
   return (
@@ -121,25 +133,25 @@ export function Ayarlar({ proje, guncelle, bulgular }) {
             <tbody>
               {riskler.map((r, i) => (
                 <tr key={i} className={hataliRisk.has(r.kod) ? 'satir-hata' : ''}>
-                  <td>
-                    <Alan className="kod" deger={r.kod} etiket={t('sut_kod')} maxLength={20} degis={(v) => riskAlan(i, 'kod', v.trim())} />
+                  <td className="h-kod" data-etiket={t('sut_kod')}>
+                    <Alan className="kod" deger={r.kod} etiket={`${r.kod} ${t('sut_kod')}`} maxLength={20} degis={(v) => riskAlan(i, 'kod', v.trim())} />
                   </td>
-                  <td>
-                    <Alan deger={r.ad} etiket={t('risk_sut_ad')} maxLength={120} placeholder={t('risk_ad_ornek')} degis={(v) => riskAlan(i, 'ad', v)} />
+                  <td className="h-ad" data-etiket={t('risk_sut_ad')}>
+                    <Alan deger={r.ad} etiket={`${r.kod} ${t('risk_sut_ad')}`} maxLength={120} placeholder={t('risk_ad_ornek')} degis={(v) => riskAlan(i, 'ad', v)} />
                   </td>
-                  <td className="sayi">
-                    <Alan sayi className="sayi" deger={Number.isFinite(r.olasilik) ? Math.round(r.olasilik * 1000) / 10 : r.olasilik} etiket={t('risk_sut_olasilik')} degis={(v) => riskAlan(i, 'olasilik', Number.isFinite(v) ? v / 100 : NaN)} />
+                  <td className="sayi h-yarim" data-etiket={t('risk_sut_olasilik')}>
+                    <Alan sayi className="sayi" deger={Number.isFinite(r.olasilik) ? Math.round(r.olasilik * 1e6) / 1e4 : r.olasilik} etiket={`${r.kod} ${t('risk_sut_olasilik')}`} degis={(v) => riskAlan(i, 'olasilik', Number.isFinite(v) ? v / 100 : NaN)} />
                   </td>
                   {['iyimser', 'olasi', 'kotumser'].map((k) => (
-                    <td key={k} className="sayi">
-                      <Alan sayi className="sayi" deger={r[k]} etiket={t('risk_sut_' + k)} degis={(v) => riskAlan(i, k, v)} />
+                    <td key={k} className="sayi" data-etiket={t('risk_sut_' + k)}>
+                      <Alan sayi className="sayi" deger={r[k]} etiket={`${r.kod} ${t('risk_sut_' + k)}`} degis={(v) => riskAlan(i, k, v)} />
                     </td>
                   ))}
-                  <td>
-                    <Alan deger={(r.isler || []).join(', ')} etiket={t('risk_sut_isler')} maxLength={400} degis={(v) => riskAlan(i, 'isler', v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean))} />
+                  <td className="h-yarim" data-etiket={t('risk_sut_isler')}>
+                    <Alan deger={(r.isler || []).join(', ')} etiket={`${r.kod} ${t('risk_sut_isler')}`} maxLength={400} degis={(v) => riskAlan(i, 'isler', v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, SINIR.is))} />
                   </td>
-                  <td>
-                    <button type="button" className="sil" aria-label={t('risk_sil', { kod: r.kod })} title={t('risk_sil', { kod: r.kod })} onClick={() => risklerYaz(riskler.filter((_, j) => j !== i))}>
+                  <td className="h-sil">
+                    <button type="button" className="sil" aria-label={t('risk_sil', { kod: r.kod })} title={t('risk_sil', { kod: r.kod })} onClick={() => riskSil(i)}>
                       ×
                     </button>
                   </td>
@@ -149,6 +161,13 @@ export function Ayarlar({ proje, guncelle, bulgular }) {
           </table>
         </div>
       )}
+      <GeriAl silinen={silinen} />
+      {riskler.some(riskBos) && <p className="soluk kucuk">{t('risk_bos_not')}</p>}
+      {riskler.filter((r) => r.olasilik > 0 && r.olasilik < 0.01).map((r) => (
+        <p key={r.kod} className="uyari-metin kucuk">
+          {t('risk_dusuk_not', { kod: r.kod, p: hamSayi(Math.round(r.olasilik * 1e5) / 1e3, dil), oneri: Math.round(r.olasilik * 1e4) })}
+        </p>
+      ))}
       <button type="button" className="dugme ikincil" onClick={riskEkle} disabled={riskler.length >= SINIR.risk}>
         + {t('risk_ekle')}
       </button>

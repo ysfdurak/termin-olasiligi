@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
-import { dogrula, hataVar } from '../../cekirdek/ag.ts';
+import { useMemo, useRef, useState } from 'react';
+import { dogrula, hataVar, veriTarihiGerekli } from '../../cekirdek/ag.ts';
+import { bugun } from '../../cekirdek/takvim.ts';
 import { useDil } from '../i18n.js';
 import { useSim } from '../useSim.js';
-import { tamSayi } from '../bicim.js';
+import { tamSayi, tarih } from '../bicim.js';
 import { Sonuc } from './Sonuc.jsx';
 import { Isler } from './Isler.jsx';
 import { Senaryo } from './Senaryo.jsx';
@@ -10,13 +11,29 @@ import { Nasil } from './Nasil.jsx';
 
 const TURLAR = [1000, 10000, 50000];
 
+function VeriTarihiIste({ yaz }) {
+  const { t, dil } = useDil();
+  return (
+    <div className="kart veri-tarihi-iste">
+      <p className="ileti">{t('veri_tarihi_gerek')}</p>
+      <button type="button" className="dugme" onClick={yaz}>
+        {t('veri_tarihi_yaz', { tarih: tarih(bugun(), dil) })}
+      </button>
+    </div>
+  );
+}
+
 export function ProjeEkrani({ proje, sekme, guncelle }) {
   const { t, dil } = useDil();
   const [tur, setTur] = useState(10000);
+  const senaryo = useRef(null); // sekme değişince senaryo girdisi ve sonucu kaybolmasın
   const bulgular = useMemo(() => dogrula(proje), [proje]);
   const gecerli = !hataVar(bulgular);
   const sim = useSim(proje, tur, gecerli);
   const alan = (k, v) => guncelle({ ...proje, [k]: v || undefined });
+  // Geçmişte başlamış, veri tarihi girilmemiş proje: sonuç yerine bugünün tarihi istenir (yoksa bitiş geçmişe düşer)
+  const tarihGerek = veriTarihiGerekli(proje, bugun());
+  const tarihIste = tarihGerek && <VeriTarihiIste yaz={() => alan('durumTarihi', bugun())} />;
   const hataSayisi = bulgular.filter((b) => b.seviye === 'hata').length;
 
   return (
@@ -27,7 +44,9 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
       <section className="proje-bas">
         <label className="ad-alani">
           <span className="gizli">{t('proje_adi')}</span>
-          <input className="proje-adi" value={proje.ad} maxLength={120} onChange={(e) => guncelle({ ...proje, ad: e.target.value })} aria-label={t('proje_adi')} />
+          <span className="ad-sar" data-metin={proje.ad}>
+            <textarea className="proje-adi" rows={1} value={proje.ad} maxLength={120} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.target.blur())} onChange={(e) => guncelle({ ...proje, ad: e.target.value.replace(/\s*\n\s*/g, ' ') })} aria-label={t('proje_adi')} />
+          </span>
         </label>
         <div className="proje-ayar">
           <label>
@@ -38,7 +57,7 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
             {t('plan_tarihi')}
             <input type="date" value={proje.planTarihi || ''} onChange={(e) => alan('planTarihi', e.target.value)} />
           </label>
-          {(proje.durumTarihi || proje.isler.some((i) => i.durum === 'bitti' || i.durum === 'devam')) && (
+          {(proje.durumTarihi || tarihGerek || proje.isler.some((i) => i.durum === 'bitti' || i.durum === 'devam')) && (
             <label title={t('veri_tarihi_ipucu')}>
               {t('veri_tarihi')}
               <input type="date" value={proje.durumTarihi || ''} onChange={(e) => alan('durumTarihi', e.target.value)} />
@@ -71,10 +90,10 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
           {sim.hesapliyor ? t('hesaplaniyor') : ''}
         </span>
       </nav>
-      {sekme === 'sonuc' && <Sonuc proje={proje} sim={sim} bulgular={bulgular} gecerli={gecerli} tur={tur} />}
-      {sekme === 'isler' && <Isler proje={proje} guncelle={guncelle} bulgular={bulgular} sim={sim} />}
-      {sekme === 'senaryo' && <Senaryo proje={proje} sim={sim} gecerli={gecerli} tur={tur} />}
-      {sekme === 'nasil' && <Nasil proje={proje} sim={sim} gecerli={gecerli} />}
+      {sekme === 'sonuc' && (tarihIste || <Sonuc proje={proje} sim={sim} bulgular={bulgular} gecerli={gecerli} tur={tur} />)}
+      {sekme === 'isler' && <Isler proje={proje} guncelle={guncelle} bulgular={bulgular} sim={sim} tarihIste={tarihIste} />}
+      {sekme === 'senaryo' && (tarihIste || <Senaryo bellek={senaryo} proje={proje} sim={sim} gecerli={gecerli} tur={tur} />)}
+      {sekme === 'nasil' && (tarihIste || <Nasil proje={proje} sim={sim} gecerli={gecerli} />)}
     </>
   );
 }

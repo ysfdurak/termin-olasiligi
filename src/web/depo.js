@@ -2,6 +2,7 @@
 // Kayıt ve yedek dosyası güven sınırıdır: şema, tür ve uzunluk denetimi yapılır; etkin HTML içeren yedek reddedilir.
 // (Ekrana yazarken React zaten kaçışlar; bu denetim kötü niyetli yedeğin kayda hiç girmemesi için.)
 import { SINIR, tarihGecerli } from '../cekirdek/ag.ts';
+import { DosyaHatasi } from '../cekirdek/ice-aktar.ts';
 
 const ANAHTAR = 'termin.v1';
 export const YEDEK_SINIRI = 2 * 1024 * 1024;
@@ -95,8 +96,32 @@ export function yukle() {
   return { projeler, ornekDegisiklik };
 }
 
-export function kaydet(durum) {
+/**
+ * Üç yollu birleştirme: bu sekmenin son bildiği hâl (`onceki`) ile şimdiki hâli (`yeni`) arasındaki fark, depodaki
+ * güncel hâle uygulanır. Böylece öbür sekmede yapılan değişiklik, bu sekmenin eski listesiyle ezilmez.
+ */
+export function birlestir(onceki, yeni, depodaki) {
+  const harita = (l) => new Map(l.map((p) => [p.id, p]));
+  const o = harita(onceki.projeler), y = harita(yeni.projeler), sonuc = harita(depodaki.projeler);
+  for (const id of o.keys()) if (!y.has(id)) sonuc.delete(id);
+  for (const [id, p] of y) if (o.get(id) !== p) sonuc.set(id, p);
+  const ornek = { ...depodaki.ornekDegisiklik };
+  for (const id of Object.keys(onceki.ornekDegisiklik)) if (!yeni.ornekDegisiklik[id]) delete ornek[id];
+  for (const [id, p] of Object.entries(yeni.ornekDegisiklik)) if (onceki.ornekDegisiklik[id] !== p) ornek[id] = p;
+  return { projeler: [...sonuc.values()], ornekDegisiklik: ornek };
+}
+
+/** Öbür sekme kaydı değiştirince çağrılır. Dönen işlev dinlemeyi bırakır. */
+export function kayitDinle(f) {
+  const g = (e) => (e.key === ANAHTAR || e.key === null) && f();
+  addEventListener('storage', g);
+  return () => removeEventListener('storage', g);
+}
+
+/** Bu sekmenin değişikliklerini depodaki güncel kayda işler. Yazılamazsa (yer doldu, kayıt kapalı) false. */
+export function kaydet(onceki, yeni) {
   try {
+    const durum = birlestir(onceki, yeni, yukle());
     localStorage.setItem(ANAHTAR, JSON.stringify({ surum: 1, projeler: durum.projeler, ornekDegisiklik: durum.ornekDegisiklik }));
     return true;
   } catch {
@@ -106,20 +131,20 @@ export function kaydet(durum) {
 
 /** Yedek dosyası (JSON) → projeler. Hata metni fırlatır. */
 export function yedektenOku(metin, yeniKimlik) {
-  if (metin.length > YEDEK_SINIRI) throw new Error('2 MB');
-  if (ETKIN_HTML.test(metin)) throw new Error('HTML/script');
+  if (metin.length > YEDEK_SINIRI) throw new DosyaHatasi('buyuk', '2 MB', '2');
+  if (ETKIN_HTML.test(metin)) throw new DosyaHatasi('yedek_html', 'HTML/script');
   let j;
   try {
     j = JSON.parse(metin);
   } catch {
-    throw new Error('JSON');
+    throw new DosyaHatasi('yedek_json', 'JSON');
   }
   const liste = Array.isArray(j?.projeler) ? j.projeler : Array.isArray(j?.isler) ? [j] : null;
-  if (!liste) throw new Error('projeler');
-  if (liste.length > 50) throw new Error('> 50');
+  if (!liste) throw new DosyaHatasi('yedek_bicim', 'projeler');
+  if (liste.length > 50) throw new DosyaHatasi('yedek_cok', '> 50');
   const sonuc = liste.map((p) => projeTemizle(p, yeniKimlik)).filter(Boolean);
   for (const p of sonuc) for (const is of p.isler) if (is.kod && !KOD.test(is.kod)) is.kod = is.kod.replace(/[^\p{L}\p{N}._-]/gu, '').slice(0, 20) || 'X';
-  if (!sonuc.length) throw new Error('0');
+  if (!sonuc.length) throw new DosyaHatasi('yedek_bicim', '0');
   return sonuc;
 }
 

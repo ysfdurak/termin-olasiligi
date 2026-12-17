@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { csvOku, METIN_SINIRI, satirlardanProje } from '../../cekirdek/ice-aktar.ts';
+import { csvOku, DosyaHatasi, METIN_SINIRI, metinCoz, satirlardanProje } from '../../cekirdek/ice-aktar.ts';
 import { dogrula, hataVar } from '../../cekirdek/ag.ts';
 import { bugun, ilkIsGunu } from '../../cekirdek/takvim.ts';
 import { ornekProjeler } from '../../cekirdek/ornekler.ts';
 import { bulguMetni } from '../../cekirdek/metin.ts';
 import { useDil } from '../i18n.js';
-import { tarih } from '../bicim.js';
+import { hamSayi, tarih } from '../bicim.js';
 import { DOSYA_SINIRI, indir, xlsxOku, xlsxYaz } from '../xlsx.js';
 import { YEDEK_SINIRI, yedekMetni, yedektenOku } from '../depo.js';
 import { olay } from '../olcum.js';
@@ -63,6 +63,9 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
   const [aktarma, setAktarma] = useState(null);
   const [ileti, setIleti] = useState(null);
 
+  // Kitaplıkların İngilizce iletisi ekrana çıkmaz; bilinmeyen hata genel bir cümleye düşer
+  const hataMetni = (err) => (err instanceof DosyaHatasi ? t('dh_' + err.kod, { d: err.deger }) : t('dh_bilinmeyen'));
+
   function kopyala(p) {
     projeEkle({ ...structuredClone(p), id: yeniKimlik(), ad: p.ad + (dil === 'en' ? ' (copy)' : ' (kopya)') });
   }
@@ -83,17 +86,19 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
       const bayt = new Uint8Array(await f.arrayBuffer());
       // Dosya türü uzantıdan değil içerikten: .xlsx bir zip arşividir ("PK" ile başlar)
       if (bayt[0] === 0x50 && bayt[1] === 0x4b) satirlar = xlsxOku(bayt);
-      else if (bayt[0] === 0xd0 && bayt[1] === 0xcf) throw new Error(dil === 'en' ? 'old .xls format; save as .xlsx' : 'eski .xls biçimi; .xlsx olarak kaydedin');
+      else if (bayt[0] === 0xd0 && bayt[1] === 0xcf) throw new DosyaHatasi('eski_xls', 'eski .xls biçimi');
       else {
         if (f.size > METIN_SINIRI) return setIleti({ hata: true, metin: t('dosya_buyuk', { mb: 2 }) });
-        satirlar = csvOku(await f.text());
+        satirlar = csvOku(metinCoz(bayt));
       }
       const ad = f.name.replace(/\.(xlsx|csv|txt)$/i, '').slice(0, 80);
       const r = satirlardanProje(satirlar, { id: yeniKimlik(), ad, baslangic: ilkIsGunu(bugun()) });
+      // Başlamış projede başlangıç bugün olamaz: boş bırakılır ki kullanıcı gerçek tarihi yazsın
+      if (r.proje.isler.some((is) => is.durum === 'bitti' || is.durum === 'devam')) Object.assign(r.proje, { baslangic: '', durumTarihi: bugun() });
       setAktarma(r);
       olay('excel_yukle');
     } catch (err) {
-      setIleti({ hata: true, metin: t('dosya_okunamadi', { e: err?.message || String(err) }) });
+      setIleti({ hata: true, metin: t('dosya_okunamadi', { e: hataMetni(err) }) });
     }
   }
   async function yedekSec(e) {
@@ -109,7 +114,7 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
       setIleti({ metin: t('yedek_yuklendi', { n: liste.length }) });
       olay('yedek_yukle');
     } catch (err) {
-      setIleti({ hata: true, metin: t('yedek_gecersiz', { e: err?.message || String(err) }) });
+      setIleti({ hata: true, metin: t('yedek_gecersiz', { e: hataMetni(err) }) });
     }
   }
   function sablon() {
@@ -164,7 +169,7 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
           {ileti.metin}
         </p>
       )}
-      {aktarma && <AktarmaOnizleme r={aktarma} vazgec={() => setAktarma(null)} tamam={() => (projeEkle(aktarma.proje), setAktarma(null))} />}
+      {aktarma && <AktarmaOnizleme r={aktarma} vazgec={() => setAktarma(null)} degis={(ek) => setAktarma((r) => ({ ...r, proje: { ...r.proje, ...ek } }))} tamam={() => (projeEkle(aktarma.proje), setAktarma(null))} />}
       {kendi.length ? (
         <div className="kartlar">
           {kendi.map((p) => (
@@ -187,9 +192,17 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
   );
 }
 
-function AktarmaOnizleme({ r, vazgec, tamam }) {
+function AktarmaOnizleme({ r, vazgec, tamam, degis }) {
   const { t, dil } = useDil();
-  const bulgular = r.eksik.length ? [] : dogrula(r.proje);
+  const basladi = r.proje.isler.some((is) => is.durum === 'bitti' || is.durum === 'devam');
+  // Boş başlangıç aşağıda ayrıca isteniyor; hata listesinde yinelenmesin
+  const bulgular = r.eksik.length ? [] : dogrula(r.proje.baslangic ? r.proje : { ...r.proje, baslangic: '2000-01-03' }).filter((b) => r.proje.baslangic || b.kod !== 'gercek_uzun');
+  const tarihAlani = (k, ad) => (
+    <label>
+      {ad}
+      <input type="date" value={r.proje[k] || ''} onChange={(e) => degis({ [k]: e.target.value || (k === 'baslangic' ? '' : undefined) })} />
+    </label>
+  );
   const alanAd = { kod: 'sut_kod', ad: 'sut_ad', iyimser: 'sut_iyimser', olasi: 'sut_olasi', kotumser: 'sut_kotumser', onculler: 'sut_onculler', sorumlu: 'sut_sorumlu', kategori: 'sut_kategori', durum: 'sut_durum', gerceklesen: 'sut_gerceklesen', basladi: 'baslangic', bitti: 'tamamlanma' };
   return (
     <section className="kart aktarma" aria-labelledby="aktarma-b">
@@ -201,6 +214,13 @@ function AktarmaOnizleme({ r, vazgec, tamam }) {
           .join(', ')}
       </p>
       {r.eksik.length > 0 && <p className="ileti hata">{t('aktarma_eksik', { s: r.eksik.map((a) => t(alanAd[a])).join(', ') })}</p>}
+      {!r.eksik.length && (
+        <p className="kucuk soluk">
+          {r.proje.isler.slice(0, 3).map((is) => `${is.kod} · ${is.ad} (${[is.iyimser, is.olasi, is.kotumser].map((v) => hamSayi(v, dil) || '?').join('–')})`).join(' | ')}
+          {r.proje.isler.length > 3 && ' …'}
+        </p>
+      )}
+      {r.belirsizSayi && <p className="uyari-metin kucuk">{t('aktarma_belirsiz', { s: r.belirsizSayi })}</p>}
       {r.otomatikKod && <p className="kucuk">{t('aktarma_otomatik_kod')}</p>}
       {r.tarihtenHesaplanan > 0 && <p className="kucuk">{t('aktarma_tarih', { n: r.tarihtenHesaplanan })}</p>}
       {r.atlanan.bos + r.atlanan.iptal > 0 && <p className="kucuk">{t('aktarma_atlanan', { n: r.atlanan.bos + r.atlanan.iptal })}</p>}
@@ -214,8 +234,19 @@ function AktarmaOnizleme({ r, vazgec, tamam }) {
           {bulgular.length > 8 && <li>…</li>}
         </ul>
       )}
+      {!r.eksik.length && (
+        <>
+          <p className="kucuk">{t('aktarma_kapsam')}</p>
+          <div className="proje-ayar">
+            {tarihAlani('baslangic', t('baslangic'))}
+            {tarihAlani('planTarihi', t('plan_tarihi'))}
+            {basladi && tarihAlani('durumTarihi', t('veri_tarihi'))}
+          </div>
+          {!r.proje.baslangic && <p className="ileti">{t('aktarma_baslangic_iste')}</p>}
+        </>
+      )}
       <div className="arac-cubugu">
-        <button type="button" className="dugme" disabled={r.eksik.length > 0 || !r.proje.isler.length} onClick={tamam}>
+        <button type="button" className="dugme" disabled={r.eksik.length > 0 || !r.proje.isler.length || !r.proje.baslangic} onClick={tamam}>
           {t('aktarma_ok')}
         </button>
         <button type="button" className="dugme metin" onClick={vazgec}>
