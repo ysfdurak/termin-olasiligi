@@ -8,6 +8,12 @@ export function sayi(x, dil, basamak = 1) {
   return x.toLocaleString(yerel(dil), { minimumFractionDigits: basamak, maximumFractionDigits: basamak });
 }
 
+/** Düzenlenen hücredeki sayı: yuvarlanmaz, ondalık ayırıcısı dile göre (4,5 / 4.5). */
+export function hamSayi(v, dil) {
+  if (v === undefined || v === null || Number.isNaN(v)) return '';
+  return dil === 'en' ? String(v) : String(v).replace('.', ',');
+}
+
 export function tamSayi(x, dil) {
   return Number(x).toLocaleString(yerel(dil), { maximumFractionDigits: 0 });
 }

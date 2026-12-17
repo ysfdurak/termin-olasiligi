@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ornekProjeler } from '../cekirdek/ornekler.ts';
 import { DilBaglam, cevirici, dilBul } from './i18n.js';
-import { kaydet, kayitVarMi, yukle } from './depo.js';
+import { ayniyiKoru, kaydet, kayitDinle, kayitVarMi, yukle } from './depo.js';
 import { ekran, olay, olcumYukle } from './olcum.js';
 import { Projeler } from './ekranlar/Projeler.jsx';
 import { ProjeEkrani } from './ekranlar/ProjeEkrani.jsx';
@@ -23,7 +23,8 @@ export function App() {
   const t = useMemo(() => cevirici(dil), [dil]);
   const [rota, setRota] = useState(rotaOku);
   const [kayit, setKayit] = useState(yukle);
-  const kayitAcik = useMemo(kayitVarMi, []);
+  const [kayitAcik, setKayitAcik] = useState(kayitVarMi);
+  const sonYazilan = useRef(kayit); // bu sekmenin depoyla en son eşit olduğu hâl
 
   useEffect(() => {
     document.documentElement.lang = dil;
@@ -44,7 +45,22 @@ export function App() {
     ekran(rota.ekran === 'proje' ? rota.sekme : 'projeler');
     window.scrollTo(0, 0);
   }, [rota.ekran, rota.sekme, rota.id]);
-  useEffect(() => void kaydet(kayit), [kayit]);
+  useEffect(() => {
+    if (kayit === sonYazilan.current) return;
+    if (kaydet(sonYazilan.current, kayit)) {
+      sonYazilan.current = kayit;
+      setKayitAcik(true);
+    } else setKayitAcik(false);
+  }, [kayit]);
+  useEffect(
+    () =>
+      kayitDinle(() => {
+        const k = ayniyiKoru(sonYazilan.current, yukle());
+        sonYazilan.current = k;
+        setKayit(k);
+      }),
+    [],
+  );
 
   const ornekler = useMemo(() => ornekProjeler(undefined, dil).map((p) => kayit.ornekDegisiklik[p.id] || p), [dil, kayit.ornekDegisiklik]);
   const tumu = [...ornekler, ...kayit.projeler];
@@ -69,6 +85,11 @@ export function App() {
   }), []);
   const dilSec = (d) => {
     setDil(d);
+    // Adres dili taşıyorsa (?lang=tr) o da değişsin: yenileyince ya da bağlantı paylaşılınca seçilen dil açılsın
+    const u = new URL(location.href);
+    const anahtarlar = ['dil', 'lang'].filter((k) => u.searchParams.has(k));
+    anahtarlar.forEach((k) => u.searchParams.set(k, d));
+    if (anahtarlar.length) history.replaceState(history.state, '', u);
     olay('dil_degisti');
   };
 
@@ -85,7 +106,8 @@ export function App() {
           </a>
           <span className="slogan">{t('slogan')}</span>
           <span className="bosluk" />
-          <span className="demo-etiket">{t('demo')}</span>
+          {/* Kullanıcının kendi projesinde (ve onun PDF'inde) "kurgusal" yazmasın */}
+          {!kayit.projeler.some((p) => p.id === proje?.id) && <span className="demo-etiket">{t('demo')}</span>}
           <div className="dil" role="group" aria-label="Dil / Language">
             {['tr', 'en'].map((d) => (
               <button key={d} type="button" aria-pressed={dil === d} onClick={() => dilSec(d)}>

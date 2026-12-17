@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { siraBul } from '../../cekirdek/ag.ts';
 import { useDil } from '../i18n.js';
-import { yuzde } from '../bicim.js';
+import { hamSayi, yuzde } from '../bicim.js';
 
 const KG = 168;
 const KY = 50;
@@ -54,7 +54,7 @@ export function Ag({ proje, kritikYol = [], kritiklik }) {
         {proje.isler.map((is) => {
           const { x, y } = yer.konum[is.kod];
           const bitti = is.durum === 'bitti';
-          const sure = bitti && is.gerceklesen !== undefined ? `✓ ${is.gerceklesen}` : `${is.iyimser}–${is.olasi}–${is.kotumser}`;
+          const sure = bitti && is.gerceklesen !== undefined ? `✓ ${hamSayi(is.gerceklesen, dil)}` : [is.iyimser, is.olasi, is.kotumser].map((v) => hamSayi(v, dil)).join('–');
           return (
             <g key={is.kod} className={'kutu' + (kritik.has(is.kod) ? ' kritik' : '') + (bitti ? ' bitti' : '')} transform={`translate(${x},${y})`}>
               <title>{`${is.kod} · ${is.ad}`}</title>

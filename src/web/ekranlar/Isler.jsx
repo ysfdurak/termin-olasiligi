@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { SINIR } from '../../cekirdek/ag.ts';
+import { isGeriAl, isSil, kayitKodu, kodDegistir } from '../../cekirdek/duzenle.ts';
+import { hamSayi } from '../bicim.js';
 import { sayiOku } from '../../cekirdek/ice-aktar.ts';
+import { bugun } from '../../cekirdek/takvim.ts';
+import { GeriAl } from '../bilesenler/GeriAl.jsx';
 import { suresiEksik } from '../depo.js';
 import { useDil } from '../i18n.js';
 import { Ag } from '../bilesenler/Ag.jsx';
@@ -7,9 +12,17 @@ import { Bulgular } from './Sonuc.jsx';
 import { Ayarlar } from './Ayarlar.jsx';
 import { olay } from '../olcum.js';
 
+/** Hangi hata iletisi hangi sütunu işaretler (aria-invalid). */
+const SURE = ['iyimser', 'olasi', 'kotumser'];
+const HATA_ALANI = {
+  kod_bos: ['kod'], kod_bicim: ['kod'], kod_tekrar: ['kod'], ad_bos: ['ad'], sayi_degil: SURE, negatif: SURE, sira: SURE, cok_buyuk: SURE,
+  bilinmeyen_oncul: ['onculler'], kendine_oncul: ['onculler'], cok_oncul: ['onculler'], dongu: ['onculler'], bitti_sure_yok: ['gerceklesen'],
+};
+
 /** Metin olarak düzenlenen hücre: yazarken bozulmaz, değer her tuşta üst bileşene gider. */
 function Hucre({ deger, degis, bitince, sayi, etiket, ...kalan }) {
-  const goster = (v) => (v === undefined || v === null || (typeof v === 'number' && Number.isNaN(v)) ? '' : String(v));
+  const { dil } = useDil();
+  const goster = (v) => (typeof v === 'number' ? hamSayi(v, dil) : String(v ?? ''));
   const [metin, setMetin] = useState(goster(deger));
   useEffect(() => {
     const disari = goster(deger);
@@ -37,27 +50,36 @@ function sonrakiKod(isler) {
   for (let n = 0; ; n++) if (!kodlar.has(harf(n))) return harf(n);
 }
 
-export function Isler({ proje, guncelle, bulgular, sim }) {
+export function Isler({ proje, guncelle, bulgular, sim, tarihIste, tatilTaslak, setTatilTaslak }) {
   const { t } = useDil();
   const [eskiKod, setEskiKod] = useState({});
+  const [silinen, setSilinen] = useState(null); // { metin, kayit }
+  const tatilKotu = tatilTaslak?.kotu || [];
+  const govde = useRef(null);
   const hataliKod = new Set(bulgular.filter((b) => b.seviye === 'hata').flatMap((b) => b.isler || []));
   const uyariKod = new Set(bulgular.filter((b) => b.seviye === 'uyari').flatMap((b) => b.isler || []));
-  const islerGuncelle = (isler) => guncelle({ ...proje, isler });
+  const islerGuncelle = (isler, ek) => guncelle({ ...proje, isler, ...ek });
   const alan = (i, k, v) => {
     const yeni = proje.isler.slice();
     const is = { ...yeni[i] };
     if (v === '' || v === undefined) delete is[k];
     else is[k] = v;
     yeni[i] = is;
-    islerGuncelle(yeni);
+    // Durum seçildiyse proje yürüyor demektir: veri tarihi boşsa bugün yazılır (başlangıç gelecekteyse dokunulmaz)
+    const tarihYaz = k === 'durum' && v && !proje.durumTarihi && proje.baslangic <= bugun();
+    islerGuncelle(yeni, tarihYaz ? { durumTarihi: bugun() } : undefined);
   };
   // Kod değişince (alan bırakılınca) öncüllerdeki eski kod da yenilenir
   const kodBitti = (i) => {
-    const eski = eskiKod[i];
-    const yeniKod = proje.isler[i].kod;
+    if (!eskiKod[i]) return;
+    const yeni = kodDegistir(proje.isler, i, eskiKod[i]);
+    if (!yeni) return; // kod boş ya da yinelenen: eski kod unutulmaz, düzeltilince bağlar yerine oturur
     setEskiKod((m) => ({ ...m, [i]: undefined }));
-    if (!eski || eski === yeniKod) return;
-    islerGuncelle(proje.isler.map((is, j) => (j === i ? is : { ...is, onculler: is.onculler.map((o) => (o === eski ? yeniKod : o)) })));
+    const eski = eskiKod[i];
+    if (yeni !== proje.isler) {
+      setSilinen((s) => s && { ...s, kayit: kayitKodu(s.kayit, eski, yeni[i].kod) });
+      islerGuncelle(yeni);
+    }
   };
   const ekle = () => {
     olay('is_ekle');
@@ -65,10 +87,25 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
     islerGuncelle([...proje.isler, { kod: sonrakiKod(proje.isler), ad: '', iyimser: NaN, olasi: NaN, kotumser: NaN, onculler: son ? [son.kod] : [] }]);
   };
   const sil = (i) => {
-    const kod = proje.isler[i].kod;
-    islerGuncelle(proje.isler.filter((_, j) => j !== i).map((is) => ({ ...is, onculler: is.onculler.filter((o) => o !== kod) })));
+    const { proje: yeni, kayit } = isSil(proje, i);
+    const { kod, onculler } = kayit.is;
+    const liste = kayit.baglar.map((b) => b.kod).join(', ');
+    setEskiKod({});
+    guncelle(yeni);
+    setSilinen({ kayit, metin: liste ? t(onculler.length ? 'is_silindi_baglandi' : 'is_silindi_ardil', { kod, liste, onc: onculler.join(', ') }) : t('is_silindi', { kod: kod || '?' }) });
+    // Klavyeyle silince odak kaybolmasın: aynı yerdeki satırın, o da yoksa son satırın silme düğmesine geçer
+    requestAnimationFrame(() => {
+      const d = govde.current?.querySelectorAll('.sil') || [];
+      d[Math.min(i, d.length - 1)]?.focus();
+    });
   };
   const eksik = suresiEksik(proje);
+  // Ekran okuyucu hücrenin hangi işe ait ve hatalı olduğunu söylesin
+  const hataliAlan = new Set(bulgular.filter((b) => b.seviye === 'hata').flatMap((b) => (b.isler || []).flatMap((k) => (HATA_ALANI[b.kod] || []).map((a) => `${k} ${a}`))));
+  const erisim = (is, alanAdi) => ({
+    etiket: `${is.kod || '?'} ${t('sut_' + alanAdi)}`,
+    ...(hataliAlan.has(`${is.kod ?? ''} ${alanAdi}`) ? { 'aria-invalid': true, 'aria-describedby': 'is-durumu' } : {}),
+  });
   const hatalar = bulgular.filter((b) => b.seviye === 'hata');
   const uyarilar = bulgular.filter((b) => b.seviye === 'uyari');
 
@@ -76,7 +113,9 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
     <>
       <section className="kart">
         <p className="soluk kucuk">{t('isler_alt')}</p>
-        {eksik.length ? <p className="ileti">{t('sure_eksik', { liste: eksik.map((is) => is.kod).join(', ') })}</p> : hatalar.length ? <Bulgular bulgular={hatalar} baslik={t('hatalar')} /> : <p className="ileti tamam">{t('sorun_yok')}</p>}
+        <div id="is-durumu" aria-live="polite">
+        {eksik.length ? <p className="ileti">{t('sure_eksik', { liste: eksik.map((is) => is.kod).join(', ') })}</p> : hatalar.length ? <Bulgular bulgular={hatalar} baslik={t('hatalar')} /> : tatilKotu.length ? <p className="ileti hata">{t('tatil_gecersiz', { liste: tatilKotu.slice(0, 5).join(', ') })}</p> : tarihIste || <p className="ileti tamam">{uyarilar.length ? t('sorun_yok_uyari', { n: uyarilar.length }) : t('sorun_yok')}</p>}
+        </div>
         <div className="tablo-kap" tabIndex={0}>
           <table className="tablo duzen">
             <thead>
@@ -94,47 +133,47 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
                 <th />
               </tr>
             </thead>
-            <tbody>
+            <tbody ref={govde}>
               {proje.isler.map((is, i) => {
                 const bitti = is.durum === 'bitti';
                 return (
                   <tr key={i} className={(hataliKod.has(is.kod) ? 'satir-hata' : uyariKod.has(is.kod) ? 'satir-uyari' : '') + (bitti ? ' satir-bitti' : '')}>
-                    <td>
-                      <Hucre className="kod" deger={is.kod} etiket={t('sut_kod')} maxLength={20} degis={(v) => (eskiKod[i] === undefined && setEskiKod((m) => ({ ...m, [i]: is.kod })), alan(i, 'kod', v.trim()))} bitince={() => kodBitti(i)} />
+                    <td className="h-kod" data-etiket={t('sut_kod')}>
+                      <Hucre className="kod" deger={is.kod} {...erisim(is, 'kod')} maxLength={20} degis={(v) => (eskiKod[i] === undefined && setEskiKod((m) => ({ ...m, [i]: is.kod })), alan(i, 'kod', v.trim()))} bitince={() => kodBitti(i)} />
                     </td>
-                    <td>
-                      <Hucre deger={is.ad} etiket={t('sut_ad')} maxLength={120} degis={(v) => alan(i, 'ad', v)} />
+                    <td className="h-ad" data-etiket={t('sut_ad')}>
+                      <Hucre deger={is.ad} {...erisim(is, 'ad')} maxLength={120} degis={(v) => alan(i, 'ad', v)} />
                     </td>
                     {['iyimser', 'olasi', 'kotumser'].map((k) => (
-                      <td key={k} className="sayi">
-                        <Hucre sayi className="sayi" deger={is[k]} etiket={t('sut_' + k)} degis={(v) => alan(i, k, v)} disabled={bitti && is.gerceklesen !== undefined} />
+                      <td key={k} className="sayi" data-etiket={t('sut_' + k)}>
+                        <Hucre sayi className="sayi" deger={is[k]} {...erisim(is, k)} degis={(v) => alan(i, k, v)} disabled={bitti && is.gerceklesen !== undefined} />
                       </td>
                     ))}
-                    <td>
+                    <td className="h-yarim" data-etiket={t('sut_onculler')}>
                       <Hucre
                         deger={is.onculler.join(', ')}
-                        etiket={t('sut_onculler')}
+                        {...erisim(is, 'onculler')}
                         maxLength={200}
-                        degis={(v) => alan(i, 'onculler', v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean))}
+                        degis={(v) => alan(i, 'onculler', v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, SINIR.oncul + 1))}
                       />
                     </td>
-                    <td>
-                      <Hucre deger={is.sorumlu || ''} etiket={t('sut_sorumlu')} maxLength={80} degis={(v) => alan(i, 'sorumlu', v)} />
+                    <td className="h-yarim" data-etiket={t('sut_sorumlu')}>
+                      <Hucre deger={is.sorumlu || ''} {...erisim(is, 'sorumlu')} maxLength={80} degis={(v) => alan(i, 'sorumlu', v)} />
                     </td>
-                    <td>
-                      <Hucre deger={is.kategori || ''} etiket={t('sut_kategori')} maxLength={60} degis={(v) => alan(i, 'kategori', v)} />
+                    <td className="h-yarim" data-etiket={t('sut_kategori')}>
+                      <Hucre deger={is.kategori || ''} {...erisim(is, 'kategori')} maxLength={60} degis={(v) => alan(i, 'kategori', v)} />
                     </td>
-                    <td>
-                      <select aria-label={t('sut_durum')} value={is.durum || 'bekliyor'} onChange={(e) => alan(i, 'durum', e.target.value === 'bekliyor' ? '' : e.target.value)}>
+                    <td className="h-yarim" data-etiket={t('sut_durum')}>
+                      <select aria-label={`${is.kod || '?'} ${t('sut_durum')}`} value={is.durum || 'bekliyor'} onChange={(e) => alan(i, 'durum', e.target.value === 'bekliyor' ? '' : e.target.value)}>
                         <option value="bekliyor">{t('durum_bekliyor')}</option>
                         <option value="devam">{t('durum_devam')}</option>
                         <option value="bitti">{t('durum_bitti')}</option>
                       </select>
                     </td>
-                    <td className="sayi">
-                      <Hucre sayi className="sayi" deger={is.gerceklesen} etiket={t('sut_gerceklesen')} disabled={!bitti} degis={(v) => alan(i, 'gerceklesen', Number.isFinite(v) ? v : undefined)} />
+                    <td className="sayi h-yarim" data-etiket={t('sut_gerceklesen')}>
+                      <Hucre sayi className="sayi" deger={is.gerceklesen} {...erisim(is, 'gerceklesen')} disabled={!bitti} degis={(v) => alan(i, 'gerceklesen', Number.isFinite(v) ? v : undefined)} />
                     </td>
-                    <td>
+                    <td className="h-sil">
                       <button type="button" className="sil" aria-label={t('is_sil', { kod: is.kod })} title={t('is_sil', { kod: is.kod })} onClick={() => sil(i)}>
                         ×
                       </button>
@@ -148,9 +187,10 @@ export function Isler({ proje, guncelle, bulgular, sim }) {
         <button type="button" className="dugme ikincil" onClick={ekle} disabled={proje.isler.length >= 500}>
           + {t('is_ekle')}
         </button>
+        <GeriAl metin={silinen?.metin} geriAl={() => (setEskiKod({}), guncelle(isGeriAl(proje, silinen.kayit)), setSilinen(null))} kapat={() => setSilinen(null)} />
         {uyarilar.length > 0 && <Bulgular bulgular={uyarilar} baslik={t('uyarilar')} />}
       </section>
-      <Ayarlar proje={proje} guncelle={guncelle} bulgular={bulgular} />
+      <Ayarlar proje={proje} guncelle={guncelle} bulgular={bulgular} tatilTaslak={tatilTaslak} setTatilTaslak={setTatilTaslak} />
       {!hatalar.length && (
         <section className="kart">
           <h2>{t('ag_baslik')}</h2>

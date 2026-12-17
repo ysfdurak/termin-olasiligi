@@ -34,7 +34,7 @@ export function senaryoUygula(p: Proje, degisiklikler: Degisiklik[]): Proje {
 }
 
 export function senaryoDene(p: Proje, degisiklikler: Degisiklik[], secenek?: SimSecenek): SenaryoSonucu {
-  const tohum = tohumBul(p, secenek);
+  const tohum = tohumBul(secenek);
   const s = { ...secenek, tohum };
   const yeni = senaryoUygula(p, degisiklikler);
   const once = simuleEt(p, s);

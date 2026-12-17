@@ -92,7 +92,17 @@ export interface Bulgu {
     | 'risk_kod'
     | 'risk_olasilik'
     | 'risk_sure'
-    | 'risk_is';
+    | 'risk_is'
+    | 'risk_eksik'
+    | 'bitti_sure_yok'
+    | 'sirasi_ters'
+    | 'gercek_uzun'
+    | 'veri_tarihi_yok'
+    | 'cok_sorumlu'
+    | 'devam_asti'
+    | 'devam_ters'
+    | 'veri_tarihi_eski'
+    | 'baslangic_gelecek';
   isler?: string[];
   deger?: string;
 }
@@ -125,6 +135,10 @@ export interface TekTur {
   bitis: Record<string, number>;
   kritikYol: string[];
   toplam: number;
+  /** Bu turda gerçekleşen ortak risklerin işe eklediği gün: iş kodu → [{ risk, gun }]. */
+  eklenen?: Record<string, { risk: string; gun: number }[]>;
+  /** Kaynak kısıtında iş, sorumlusunun önceki işini beklediyse o işin kodu. */
+  bekledigi?: Record<string, string>;
 }
 
 export interface Sonuc {

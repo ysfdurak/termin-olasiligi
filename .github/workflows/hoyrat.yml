@@ -1,0 +1,39 @@
+# Hoyrat kullanıcı testi: her ekranda absürt yazı, art arda basma, dört sekme, rastgele hareket, bozuk dosya (ysfdurak.com/sablonlar/ekran-testleri).
+# Yavaş olduğu için her PR'da değil, haftada bir ve istenince koşar. Elle: Actions > Hoyrat kullanıcı testi > Run workflow.
+name: Hoyrat kullanıcı testi
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 2 * * 6' # Cumartesi 05:13 TR = 02:13 UTC
+permissions:
+  contents: read
+jobs:
+  hoyrat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        bolum: [yazi, seri, sekme, maymun, dosya]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Kur
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Hoyrat
+        run: |
+          PORT=8082 node server/index.ts > hoyrat.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8082/healthz && break; sleep 1; done
+          python tests/ekran/hoyrat.py --adres http://127.0.0.1:8082/ --ayar tests/ekran/ekran.json --yalniz ${{ matrix.bolum }} --tohum $(date +%Y%m%d) --adet 120
+      - if: failure()
+        run: tail -n 40 hoyrat.log || true

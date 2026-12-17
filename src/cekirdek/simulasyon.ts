@@ -1,10 +1,10 @@
 // Monte Carlo simülasyonu: her turda her işe PERT dağılımından süre çekilir, ağ hesaplanır.
 // Binlerce turun proje süreleri olasılık eğrisini verir.
-import { agKur, bittiMi, dogrula, gecis, gecisKaynakli, hataVar, kaynakTamponu, kritikYol } from './ag.ts';
+import { agKur, bittiMi, dogrula, gecis, gecisKaynakli, hataVar, kaynakTamponu, kritikYol, riskBos } from './ag.ts';
 import type { Ag, KaynakTampon } from './ag.ts';
 import { metindenTohum, normalUretec, pertCek, pertOrtalama, pertSapma, uretec } from './rastgele.ts';
 import { gecenIsGunu, isGunuSay } from './takvim.ts';
-import type { Proje, RiskSonucu, SimSecenek, Sonuc, TekTur } from './tipler.ts';
+import type { IsSonucu, Proje, RiskSonucu, SimSecenek, Sonuc, TekTur } from './tipler.ts';
 
 export const VARSAYILAN_TUR = 10000;
 export const EN_COK_TUR = 200000;
@@ -33,8 +33,14 @@ export function olasilik(sirali: Float64Array, gun: number): number {
   return sirali.length ? lo / sirali.length : 0;
 }
 
-export function tohumBul(p: Proje, s?: SimSecenek): number {
-  return s?.tohum !== undefined ? s.tohum >>> 0 : metindenTohum(p.id || p.ad || 'proje');
+/**
+ * Tohum bütün projelerde aynıdır: kimlikten gelseydi projenin kopyası, yedekten dönen hâli ve Claude'daki hâli
+ * farklı sayı verir, %85 tarihi bir gün oynardı. (Değer, yöntem örneğinin ilk günden beri kullandığı tohum.)
+ */
+const ORTAK_TOHUM = metindenTohum('ornek-yontem');
+
+export function tohumBul(s?: SimSecenek): number {
+  return s?.tohum !== undefined ? s.tohum >>> 0 : ORTAK_TOHUM;
 }
 
 /**
@@ -46,9 +52,9 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
   const bulgular = dogrula(p);
   if (hataVar(bulgular)) throw new Error('Proje hatalı; önce doğrulama hatalarını düzeltin.');
   const tur = Math.max(100, Math.min(EN_COK_TUR, Math.round(secenek?.tur ?? VARSAYILAN_TUR)));
-  const tohum = tohumBul(p, secenek);
+  const tohum = tohumBul(secenek);
   const gecen = gecenGunBul(p);
-  const ag = agKur(p.isler, gecen, !!p.kaynakKisiti);
+  const ag = agKur(p.isler, gecen, !!p.kaynakKisiti, bitenUstBul(p));
   const tampon = kaynakTamponu(ag);
   const hesapla = (s: Float64Array, es: Float64Array, ef: Float64Array, lf: Float64Array, kr: Uint8Array) =>
     tampon ? gecisKaynakli(ag, s, es, ef, lf, kr, tampon) : gecis(ag, s, es, ef, lf, kr);
@@ -75,6 +81,7 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
   let sy = 0;
   let syy = 0;
   let ornekTur: TekTur | null = null;
+  const eklenen: NonNullable<TekTur['eklenen']> = {};
 
   for (let k = 0; k < tur; k++) {
     for (let i = 0; i < n; i++) sure[i] = ag.sabit[i] ? ag.a[i] : pertCek(ag.a[i], ag.m[i], ag.b[i], r, z);
@@ -86,6 +93,7 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
       const g = rk.b - rk.a <= 0 ? rk.a : pertCek(rk.a, rk.m, rk.b, r, z);
       for (const i of rk.isler) sure[i] += g;
       oldu[q] = 1;
+      if (k === 0) for (const i of rk.isler) (eklenen[ag.kod[i]] ||= []).push({ risk: rk.kod, gun: g });
       rSay[q]++;
       rGecikme[q] += g;
     }
@@ -107,6 +115,15 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
         o.sureler[ag.kod[i]] = ef[i] - es[i];
         o.baslangic[ag.kod[i]] = es[i];
         o.bitis[ag.kod[i]] = ef[i];
+      }
+      if (Object.keys(eklenen).length) o.eklenen = eklenen;
+      if (tampon) {
+        o.bekledigi = {};
+        for (let i = 0; i < n; i++) {
+          const once = tampon.onceki[i];
+          const oncekiler = Math.max(ag.basAlt[i], ...ag.oncul[i].map((x) => ef[x]));
+          if (once >= 0 && ef[once] > oncekiler + 1e-9) o.bekledigi[ag.kod[i]] = ag.kod[once];
+        }
       }
       ornekTur = o;
     }
@@ -161,9 +178,37 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
   return sonuc;
 }
 
-/** Sabit sürelerle ağ hesabı. `sec` her işin üç noktasından birini seçer. */
+const puan = (x: IsSonucu) => Math.max(0, x.duyarlilik) * x.kritiklik;
+
+/**
+ * Yönetici cümlesindeki "termini en çok … oynatıyor". Hiçbir işin etkisi yoksa (oynaklık riskten geliyorsa) en etkili
+ * risk, o da yoksa null: termini oynatmayan bir iş adıyla anılmaz.
+ */
+export function enOynatan(s: Sonuc): { kod: string; ad: string } | null {
+  if (!(s.stdSapma > 1e-9)) return null;
+  const is = riskSirasi(s.isler).find((x) => !x.sabit);
+  if (is && puan(is) >= 0.05) return is;
+  const etki = (r: RiskSonucu) => r.etki * r.gerceklesme;
+  const r = [...(s.riskler ?? [])].sort((x, y) => etki(y) - etki(x))[0];
+  return r && etki(r) > 0.05 ? r : null;
+}
+
+/**
+ * Termini en çok oynatandan en aza: duyarlılık × kritiklik. Yalnız duyarlılıkla sıralanırsa hiç kritik olmayan bir iş,
+ * başka bir işle paylaştığı ortak risk yüzünden (korelasyon ondan gelir) üste çıkar.
+ */
+export function riskSirasi(isler: IsSonucu[]): IsSonucu[] {
+  return [...isler].sort((a, b) => puan(b) - puan(a) || b.kritiklik - a.kritiklik || b.duyarlilik - a.duyarlilik);
+}
+
+/** Veri tarihine kadar (hariç) geçen iş günü; veri tarihi yoksa 0. */
 export function gecenGunBul(p: Proje): number {
   return p.durumTarihi ? gecenIsGunu(p.baslangic, p.durumTarihi, p.tatiller) : 0;
+}
+
+/** Veri tarihi dahil geçen iş günü: biten iş bundan sonra bitmiş olamaz. */
+function bitenUstBul(p: Proje): number {
+  return p.durumTarihi ? isGunuSay(p.baslangic, p.durumTarihi, p.tatiller) : Infinity;
 }
 
 interface DerliRisk {
@@ -181,7 +226,7 @@ interface DerliRisk {
 function riskleriDerle(p: Proje, ag: Ag): DerliRisk[] {
   if (!Array.isArray(p.riskler) || !p.riskler.length) return [];
   const indeks = new Map(ag.kod.map((k, i) => [k, i]));
-  return p.riskler.map((rk) => ({
+  return p.riskler.filter((rk) => !riskBos(rk)).map((rk) => ({
     kod: rk.kod,
     ad: rk.ad || rk.kod,
     olasilik: rk.olasilik,
@@ -198,7 +243,7 @@ function riskleriDerle(p: Proje, ag: Ag): DerliRisk[] {
  * Ortak riskler burada yoktur: klasik plan riskleri hesaba katmaz.
  */
 function sabitHesap(p: Proje, sec: (a: number, m: number, b: number) => number, kaynakli = true) {
-  const ag = agKur(p.isler, gecenGunBul(p), kaynakli && !!p.kaynakKisiti);
+  const ag = agKur(p.isler, gecenGunBul(p), kaynakli && !!p.kaynakKisiti, bitenUstBul(p));
   const tampon: KaynakTampon | null = kaynakTamponu(ag);
   const sure = new Float64Array(ag.n);
   for (let i = 0; i < ag.n; i++) sure[i] = sec(ag.a[i], ag.m[i], ag.b[i]);

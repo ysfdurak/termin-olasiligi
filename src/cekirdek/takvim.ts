@@ -71,6 +71,13 @@ export function isGunuSay(baslangic: string, hedef: string, tatiller?: Tatil): n
   return Math.max(0, n);
 }
 
+/** Başlangıç ile bitiş arasında (ikisi dahil) gerçekten atlanan tatil: hafta sonuna ve proje dışına düşenler sayılmaz. */
+export function atlananTatil(baslangic: string, bitis: string, tatiller?: Tatil): number {
+  let n = 0;
+  for (const t of kume(tatiller) ?? []) if (t >= baslangic && t <= bitis && haftaIci(tarih(t))) n++;
+  return n;
+}
+
 /** Tarihten önceki (tarih hariç) iş günü sayısı: veri tarihi 25. iş günüyse 24 gün geçmiştir. */
 export function gecenIsGunu(baslangic: string, tarih: string, tatiller?: Tatil): number {
   const onceki = new Date(new Date(tarih + 'T00:00:00Z').getTime() - GUN).toISOString().slice(0, 10);

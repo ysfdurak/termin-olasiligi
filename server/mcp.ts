@@ -8,7 +8,7 @@ import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@model
 import { z } from 'zod';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, satirlardanProje, senaryoDene, simuleEt, tahminSapmasi, tamponOnerisi, SINIR,
+  DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDene, simuleEt, tahminSapmasi, tamponOnerisi, SINIR,
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
@@ -27,7 +27,7 @@ const isSema = z.object({
   sorumlu: z.string().max(80).optional(),
   kategori: z.string().max(60).optional(),
   durum: z.enum(['bekliyor', 'devam', 'bitti']).optional(),
-  gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Actual duration of a finished task (working days)'),
+  gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Actual duration of a finished task (working days); required when durum is "bitti"'),
 });
 const projeSema = z.object({
   id: z.string().max(40).optional(),
@@ -99,8 +99,10 @@ function tarihli(p: Proje, gun: number) {
   return { gun: yuvarla(gun), tarih: bitisTarihi(p.baslangic, gun, p.tatiller) };
 }
 
+const uyariMetinleri = (p: Proje, dil: 'tr' | 'en') => dogrula(p, bugun()).filter((x) => x.seviye === 'uyari').map((x) => bulguMetni(x, dil));
+
 function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
-  const uyarilar = dogrula(p).filter((x) => x.seviye === 'uyari').map((x) => bulguMetni(x, dil));
+  const uyarilar = uyariMetinleri(p, dil);
   const o: Record<string, unknown> = {
     proje: { ad: p.ad, baslangic: p.baslangic, planTarihi: p.planTarihi ?? null, durumTarihi: p.durumTarihi ?? null, isSayisi: p.isler.length },
     birim: p.tatiller?.length ? 'iş günü (hafta sonları ve projenin tatil günleri sayılmaz)' : 'iş günü (hafta sonları sayılmaz)',
@@ -134,8 +136,7 @@ function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
 
 function riskliler(p: Proje, s: Sonuc, adet: number) {
   const ad = Object.fromEntries(p.isler.map((i) => [i.kod, i.ad]));
-  return [...s.isler]
-    .sort((a, b) => b.duyarlilik - a.duyarlilik || b.kritiklik - a.kritiklik)
+  return riskSirasi(s.isler)
     .slice(0, adet)
     .map((x) => ({ kod: x.kod, ad: ad[x.kod], duyarlilik: yuvarla(x.duyarlilik, 2), kritiklik: yuvarla(x.kritiklik, 2), ortalamaSure: yuvarla(x.ortalama), sabit: x.sabit }));
 }
@@ -150,7 +151,7 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
       try {
         return await f(a);
       } catch (e) {
-        if (e instanceof KullaniciHatasi) return { isError: true, content: [{ type: 'text' as const, text: e.message }] };
+        if (e instanceof KullaniciHatasi || e instanceof DosyaHatasi) return { isError: true, content: [{ type: 'text' as const, text: e.message }] };
         kayit(`MCP hatası (${ad}): ${(e as Error)?.stack || e}`);
         return { isError: true, content: [{ type: 'text' as const, text: 'İstek işlenemedi.' }] };
       }
@@ -159,11 +160,12 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
 
   function sunucuKur() {
     const s = new McpServer(
-      { name: 'termin-olasiligi', version: '0.2.2' },
+      { name: 'termin-olasiligi', version: '0.3.0' },
       {
         instructions:
           'Termin gives the finish date of a project as a probability, using Monte Carlo simulation. Durations are working days (weekends excluded). ' +
           'The server stores nothing: pass either a sample ID (ornek) or a project object (proje); proje_yukle and is_tahmini_guncelle return the updated project object, use it in the next call. ' +
+          'For a project that has already started, set proje.durumTarihi to today; a finished task (durum "bitti") needs gerceklesen. ' +
           'Explain the result as probabilities (P50, P85, P95), not as a single date; it is only as good as the estimates. Set dil to "en" for English output. ' +
           'Optional: proje.tatiller (non-working days), proje.kaynakKisiti (tasks of the same owner run one after another), proje.riskler (shared risks that delay several tasks together). Ignored when absent.',
       },
@@ -204,12 +206,13 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
           proje = r.proje;
           if (r.otomatikKod) notlar.push('Kod sütunu yok; satır numarası kod olarak kullanıldı.');
           if (r.tarihtenHesaplanan) notlar.push(`${r.tarihtenHesaplanan} biten işin süresi tarihlerden hesaplandı.`);
+          if (r.belirsizSayi) notlar.push(`"${r.belirsizSayi}" gibi sayılarda nokta ondalık sayıldı (1.000 = 1). Bin kastediliyorsa noktayı kaldırın.`);
           if (r.atlanan.bos + r.atlanan.iptal) notlar.push(`${r.atlanan.bos + r.atlanan.iptal} boş/iptal satır atlandı.`);
         } else {
           proje = { ...ust, isler: a.isler!.map((is) => ({ ...is, onculler: is.onculler || [] })) };
           if (!a.planTarihi) delete proje.planTarihi;
         }
-        const bulgular = dogrula(proje);
+        const bulgular = dogrula(proje, bugun());
         return metin({
           gecerli: !hataVar(bulgular),
           hatalar: bulgular.filter((b) => b.seviye === 'hata').map((b) => bulguMetni(b, a.dil || 'tr')),
@@ -248,14 +251,15 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
       'en_riskli_isler',
       {
         title: 'Riskiest tasks',
-        description: 'Ranks the tasks that move the finish date most: sensitivity (correlation of task duration with project duration) and criticality (share of runs in which the task is on the critical path). For "what drives the deadline?" or "where should we focus?".',
+        description: 'Ranks the tasks that move the finish date most: sensitivity (correlation of task duration with project duration) and criticality (share of runs in which the task is on the critical path), ordered by their product. For "what drives the deadline?" or "where should we focus?".',
         inputSchema: z.object({ ...kaynak, adet: z.number().int().min(1).max(50).optional().describe('How many tasks (default 5)'), tur: turSema }),
         annotations: OKU,
       },
       sar('en_riskli_isler', (a: Kaynak & { adet?: number; tur?: number }) => {
         const p = projeAl(a);
         const s = hesapla(p, a.dil || 'tr', a.tur);
-        return metin({ proje: p.ad, p85: tarihli(p, s.p85), isler: riskliler(p, s, a.adet ?? 5) });
+        const uyarilar = uyariMetinleri(p, a.dil || 'tr');
+        return metin({ proje: p.ad, p85: tarihli(p, s.p85), isler: riskliler(p, s, a.adet ?? 5), ...(uyarilar.length ? { uyarilar } : {}) });
       }),
     );
 

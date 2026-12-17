@@ -4,7 +4,7 @@ import { ucNokta } from '../../cekirdek/ag.ts';
 import { pertOrtalama, pertSapma } from '../../cekirdek/rastgele.ts';
 
 /** PERT dağılımının yoğunluk eğrisi (küçük çizim): a, m, b'nin yeri gözle görülsün. */
-function PertCizim({ a, m, b }) {
+function PertCizim({ a, m, b, dil }) {
   const G = 220;
   const Y = 70;
   if (b - a <= 0) return null;
@@ -25,6 +25,9 @@ function PertCizim({ a, m, b }) {
     <svg viewBox={`0 0 ${G} ${Y}`} className="pert-cizim" aria-hidden="true">
       <path d={d + `L${G - 10},${Y - 16}L10,${Y - 16}Z`} className="alan" />
       <line x1={gx(mu)} x2={gx(mu)} y1="8" y2={Y - 16} className="ort" />
+      <text x={gx(mu) + (gx(mu) > G - 60 ? -3 : 3)} y="9" textAnchor={gx(mu) > G - 60 ? 'end' : 'start'} className="ort-ad">
+        μ={mu.toFixed(2).replace('.', dil === 'en' ? '.' : ',')}
+      </text>
       {[
         [a, 'a'],
         [m, 'm'],
@@ -49,6 +52,13 @@ export function Nasil({ proje, sim, gecerli }) {
   const ad = Object.fromEntries(proje.isler.map((i) => [i.kod, i.ad]));
   const sirali = [...proje.isler].sort((x, y) => o.baslangic[x.kod] - o.baslangic[y.kod] || o.bitis[x.kod] - o.bitis[y.kod]);
   const enGec = o.toplam || 1;
+  const ek = (k) => (o.eklenen?.[k] || []).reduce((top, x) => top + x.gun, 0);
+  // Süreyi ya da başlangıcı üç tahminden başka bir şey de belirliyorsa söylenir
+  const notlar = [
+    s.gecenGun && t('nasil_not_veri', { n: s.gecenGun }),
+    s.riskler && t(o.eklenen ? 'nasil_not_risk' : 'nasil_not_risk_yok'),
+    s.kaynakKisiti && t('nasil_not_kaynak'),
+  ].filter(Boolean);
 
   return (
     <div className="nasil">
@@ -63,7 +73,7 @@ export function Nasil({ proje, sim, gecerli }) {
         </div>
         {ornekIs && (
           <div className="pert-ornek">
-            <PertCizim a={ornekIs.iyimser} m={ornekIs.olasi} b={ornekIs.kotumser} />
+            <PertCizim a={ornekIs.iyimser} m={ornekIs.olasi} b={ornekIs.kotumser} dil={dil} />
             <p className="kucuk">
               <b>
                 {ornekIs.kod} · {ornekIs.ad}
@@ -78,6 +88,11 @@ export function Nasil({ proje, sim, gecerli }) {
       <section className="kart">
         <h2>{t('nasil_2')}</h2>
         <p>{t('nasil_2_metin')}</p>
+        {notlar.map((n) => (
+          <p key={n} className="kucuk">
+            {n}
+          </p>
+        ))}
         <div className="tablo-kap" tabIndex={0}>
           <table className="tablo tur-tablo">
             <thead>
@@ -99,10 +114,19 @@ export function Nasil({ proje, sim, gecerli }) {
                       <span className="kod-rozet">{k}</span> {ad[k]}
                     </td>
                     <td className="sayi">
-                      {sayi(o.sureler[k], dil)}
+                      {sayi(o.sureler[k] - ek(k), dil)}
                       <span className="soluk kucuk"> ({a === b ? a : `${a}–${b}`})</span>
+                      {(o.eklenen?.[k] || []).map((x) => (
+                        <span key={x.risk} className="kucuk">
+                          {' '}
+                          + {sayi(x.gun, dil)} ({x.risk})
+                        </span>
+                      ))}
                     </td>
-                    <td className="sayi">{sayi(o.baslangic[k], dil)}</td>
+                    <td className="sayi">
+                      {sayi(o.baslangic[k], dil)}
+                      {o.bekledigi?.[k] && <span className="soluk kucuk"> ({t('nasil_bekledi', { kod: o.bekledigi[k] })})</span>}
+                    </td>
                     <td className="sayi">{sayi(o.bitis[k], dil)}</td>
                     <td className="gantt" aria-hidden="true">
                       <span className="gantt-cubuk" style={{ marginLeft: `${(o.baslangic[k] / enGec) * 100}%`, width: `${Math.max(0.5, (o.sureler[k] / enGec) * 100)}%` }} />

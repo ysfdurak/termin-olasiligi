@@ -43,6 +43,42 @@ export function basligiSadelestir(b: string): string {
     .replace(/^_+|_+$/g, '');
 }
 
+/** Dosya hatası: metin Türkçedir (MCP olduğu gibi gösterir), `kod` arayüzün kendi dilinde yazması içindir. */
+export class DosyaHatasi extends Error {
+  kod: string;
+  deger: string;
+  constructor(kod: string, metin: string, deger = '') {
+    super(metin);
+    this.kod = kod;
+    this.deger = deger;
+  }
+}
+
+/**
+ * Metin dosyasının baytları → metin. Türkçe Excel "CSV (virgülle ayrılmış)" kaydını Windows-1254 ile yazar;
+ * hep UTF-8 okunursa "İyimser" bozulur ve sütun bulunamaz. Geçerli UTF-8 değilse Windows-1254 denenir.
+ */
+export function metinCoz(bayt: Uint8Array): string {
+  let s: string;
+  if (bayt[0] === 0xff && bayt[1] === 0xfe) s = new TextDecoder('utf-16le').decode(bayt);
+  else if (bayt[0] === 0xfe && bayt[1] === 0xff) s = new TextDecoder('utf-16be').decode(bayt);
+  else {
+    try {
+      s = new TextDecoder('utf-8', { fatal: true }).decode(bayt);
+    } catch {
+      s = new TextDecoder('windows-1254').decode(bayt);
+    }
+  }
+  if (s.includes('\u0000')) throw new DosyaHatasi('metin_degil', 'Dosya metin dosyası değil. CSV ya da .xlsx seçin.');
+  return s;
+}
+
+/** Bu başlıklarla proje kurulabilmesi için eksik kalan zorunlu alanlar. */
+export function zorunluEksik(basliklar: string[]): Alan[] {
+  const e = basliklariEsle(basliklar);
+  return (['ad', 'iyimser', 'olasi', 'kotumser'] as Alan[]).filter((a) => !e[a]);
+}
+
 export function basliklariEsle(basliklar: string[]): Partial<Record<Alan, string>> {
   const sade = basliklar.map((b) => ({ ham: b, s: basligiSadelestir(b) }));
   const sonuc: Partial<Record<Alan, string>> = {};
@@ -107,6 +143,8 @@ export interface AktarmaRaporu {
   /** Gerçekleşen süre Pusula'daki Başlangıç/Tamamlanma tarihlerinden hesaplandıysa adet. */
   tarihtenHesaplanan: number;
   otomatikKod: boolean;
+  /** "1.000" gibi hem bin hem 1 okunabilen ilk süre. Nokta ondalık sayılır; kullanıcıya söylenir. */
+  belirsizSayi?: string;
 }
 
 /**
@@ -114,14 +152,15 @@ export interface AktarmaRaporu {
  * (öncüller de satır numarasıyla yazılabilir). Fazla satır sessizce kesilmez: hata döner.
  */
 export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id: string; ad: string; baslangic: string; planTarihi?: string }): AktarmaRaporu {
-  if (satirlar.length > SATIR_SINIRI) throw new Error(`En çok ${SATIR_SINIRI} iş içe aktarılabilir (dosyada ${satirlar.length} satır var).`);
+  if (satirlar.length > SATIR_SINIRI) throw new DosyaHatasi('cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir (dosyada ${satirlar.length} satır var).`, String(SATIR_SINIRI));
   const basliklar = [...new Set(satirlar.flatMap((s) => Object.keys(s)))];
   const e = basliklariEsle(basliklar);
-  const eksik = (['ad', 'iyimser', 'olasi', 'kotumser'] as Alan[]).filter((a) => !e[a]);
+  const eksik = zorunluEksik(basliklar);
   const otomatikKod = !e.kod;
   const isler: Is[] = [];
   const atlanan = { bos: 0, iptal: 0 };
   let tarihtenHesaplanan = 0;
+  let belirsizSayi: string | undefined;
   satirlar.forEach((s, i) => {
     const al = (a: Alan) => (e[a] ? s[e[a] as string] : undefined);
     const ad = kirp(al('ad'), SINIR.adUzunluk);
@@ -130,6 +169,10 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
     if (bos) return void atlanan.bos++;
     const durum = e.durum ? durumOku(al('durum')) : undefined;
     if (durum === 'iptal') return void atlanan.iptal++;
+    for (const a of ['iyimser', 'olasi', 'kotumser', 'gerceklesen'] as const) {
+      const h = al(a);
+      if (typeof h === 'string' && /^\d{1,3}\.\d{3}$/.test(h.trim())) belirsizSayi ??= h.trim();
+    }
     const is: Is = {
       kod,
       ad,
@@ -165,12 +208,12 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   });
   const proje: Proje = { id: ust.id, ad: kirp(ust.ad, 120) || 'Yeni proje', baslangic: ust.baslangic, isler };
   if (ust.planTarihi) proje.planTarihi = ust.planTarihi;
-  return { proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod };
+  return { proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod, ...(belirsizSayi ? { belirsizSayi } : {}) };
 }
 
 /** CSV/TSV metnini satır nesnelerine çevirir. Ayırıcı (; , sekme) ilk satırdan bulunur. */
 export function csvOku(metin: string): Record<string, string>[] {
-  if (metin.length > METIN_SINIRI) throw new Error('Dosya çok büyük (en çok 2 MB).');
+  if (metin.length > METIN_SINIRI) throw new DosyaHatasi('buyuk', 'Dosya çok büyük (en çok 2 MB).', '2');
   const t = metin.replace(/^﻿/, '');
   const ilk = t.split(/\r?\n/, 1)[0] || '';
   const ayirici = [';', '\t', ','].map((a) => ({ a, n: ilk.split(a).length })).sort((x, y) => y.n - x.n)[0].a;
@@ -197,7 +240,7 @@ export function csvOku(metin: string): Record<string, string>[] {
       satirlar.push(satir);
       satir = [];
       alan = '';
-      if (satirlar.length > SATIR_SINIRI + 1) throw new Error(`En çok ${SATIR_SINIRI} iş içe aktarılabilir.`);
+      if (satirlar.length > SATIR_SINIRI + 1) throw new DosyaHatasi('cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir.`, String(SATIR_SINIRI));
     } else alan += c;
   }
   if (alan !== '' || satir.length) {
@@ -211,21 +254,35 @@ export function csvOku(metin: string): Record<string, string>[] {
 }
 
 /** Projeyi kapsam dokümanındaki şablon sütunlarıyla satırlara çevirir (dışa aktarma ve şablon). */
-export const SABLON_BASLIKLARI = ['is_kodu', 'is_adi', 'iyimser_gun', 'olasi_gun', 'kotumser_gun', 'onculler', 'sorumlu', 'kategori', 'durum', 'gerceklesen_gun'];
+const BASLIK = {
+  tr: ['is_kodu', 'is_adi', 'iyimser_gun', 'olasi_gun', 'kotumser_gun', 'onculler', 'sorumlu', 'kategori', 'durum', 'gerceklesen_gun'],
+  en: ['task_id', 'task_name', 'optimistic_days', 'most_likely_days', 'pessimistic_days', 'predecessors', 'owner', 'category', 'status', 'actual_days'],
+};
+const DURUM_ADI = {
+  tr: { bekliyor: 'Bekliyor', devam: 'Devam', bitti: 'Bitti' },
+  en: { bekliyor: 'Waiting', devam: 'In progress', bitti: 'Done' },
+};
 
-export function projedenSatirlar(p: Proje): (string | number)[][] {
-  const durumAd = { bekliyor: 'Bekliyor', devam: 'Devam', bitti: 'Bitti' } as const;
+export function sablonBasliklari(dil: 'tr' | 'en' = 'tr'): string[] {
+  return BASLIK[dil] ?? BASLIK.tr;
+}
+
+/** Boş bırakılmış süre (NaN) hücreye "NaN" yazılmaz. */
+const sayiHucre = (x?: number) => (typeof x === 'number' && Number.isFinite(x) ? x : '');
+
+export function projedenSatirlar(p: Proje, dil: 'tr' | 'en' = 'tr'): (string | number)[][] {
+  const durumAd = DURUM_ADI[dil] ?? DURUM_ADI.tr;
   return p.isler.map((is) => [
     is.kod,
     is.ad,
-    is.iyimser,
-    is.olasi,
-    is.kotumser,
+    sayiHucre(is.iyimser),
+    sayiHucre(is.olasi),
+    sayiHucre(is.kotumser),
     is.onculler.join(','),
     is.sorumlu || '',
     is.kategori || '',
     is.durum ? durumAd[is.durum] : '',
-    is.gerceklesen ?? '',
+    sayiHucre(is.gerceklesen),
   ]);
 }
 

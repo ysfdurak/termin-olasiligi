@@ -1,6 +1,6 @@
 // Hazır örnek projeler (Yıldız Ev & Yaşam evreni; veriler kurgusal).
 // Tarihler bugüne göre kurulur: demo her gün "yakında başlayacak" ya da "sürmekte olan" proje gösterir.
-// Tohum proje kimliğinden geldiği için sonuçlar (iş günü cinsinden) her gün aynıdır.
+// Tohum sabit olduğu için sonuçlar (iş günü cinsinden) her gün aynıdır.
 import { deterministikPlan } from './simulasyon.ts';
 import { bitisTarihi, bugun } from './takvim.ts';
 import type { Is, Proje } from './tipler.ts';
