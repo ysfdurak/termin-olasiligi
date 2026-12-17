@@ -5,9 +5,9 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 
 | Alan | Değer |
 |---|---|
-| **Sürüm** | 0.2.2 (kurum kurulumunda "Geri bildirim ver"; adres ve kapatma TERMIN_GERI_BILDIRIM_*) |
-| **Son doğrulama** | 2026-12-15 · kurum kurulumunda "Geri bildirim ver" (ağ isteği yok; TERMIN_GERI_BILDIRIM_ADRES / =kapali): typecheck, derleme, 39 test, yerel sunucu ve gerçek Chromium (TR/EN, uygulama içi dil değişimi, kurum adresi, kapalı; dış istek yok) · önceki: 2026-12-14 · kötümser tamponu önerisi (τ %10, kategori büzülmesi n/(n+10)), "Kalibre edilmiş tahminle dene", MCP'de kotumserTamponu; 37 test ve tarayıcı testi (17 kontrol) geçti |
-| **Test** | `typecheck` → derleme → `npm test` |
+| **Sürüm** | 0.3.0 (19. tarama düzeltmeleri: veri tarihi, biten iş, iş silme, iki sekme, Excel/CSV gidiş-dönüş, sabit tohum, telefonda iş kartları) |
+| **Son doğrulama** | 2026-12-17 · 19. tarama: typecheck, derleme, 57 test, tarayıcı duman testi, 55 ekran denetimi (eski sürümde kırmızı), hoyrat testinin beş bölümü · önceki: 2026-12-15 · kurum kurulumunda "Geri bildirim ver" (ağ isteği yok; TERMIN_GERI_BILDIRIM_ADRES / =kapali): typecheck, derleme, 39 test, yerel sunucu ve gerçek Chromium (TR/EN, uygulama içi dil değişimi, kurum adresi, kapalı; dış istek yok) · önceki: 2026-12-14 · kötümser tamponu önerisi (τ %10, kategori büzülmesi n/(n+10)), "Kalibre edilmiş tahminle dene", MCP'de kotumserTamponu; 37 test ve tarayıcı testi (17 kontrol) geçti |
+| **Test** | `typecheck` → derleme → `npm test` → `npm run test:e2e` → `tests/ekran/ekran_testleri.py`; haftalık `tests/ekran/hoyrat.py` |
 | **Demo** | https://termin.ysfdurak.com/ |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d` |
 | **Bilinen sınır** | Geçmiş proje verisiyle kalibre edilmedi; sapma göstergesi bunu ekranda söyler. |
