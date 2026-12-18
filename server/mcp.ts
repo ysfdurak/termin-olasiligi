@@ -13,6 +13,12 @@ import {
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
 export const MCP_TUR_SINIRI = 20000;
+/**
+ * Bir hesapta tur × iş sayısı üst sınırı. Simülasyon istek iş parçacığında koşar; 500 işlik projede 20.000 tur sunucuyu
+ * ~3,5 sn kilitliyordu (ön test 18 Aralık 2026). 1.000.000: 100 işe kadar varsayılan 10.000 tur değişmez, 500 işte 2.000 tur.
+ */
+export const MCP_HESAP_BUTCESI = 1_000_000;
+const turSiniri = (isSayisi: number, istenen: number) => Math.min(istenen, Math.max(1000, Math.floor(MCP_HESAP_BUTCESI / Math.max(1, isSayisi))));
 const URI = 'ui://termin/egri.html';
 const OKU = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
@@ -59,7 +65,7 @@ const kaynak = {
   proje: projeSema.optional().describe('Your own project object (in the format returned by proje_yukle)'),
   dil: z.enum(['tr', 'en']).optional().describe('Language of sample projects and messages (tr or en)'),
 };
-const turSema = z.number().int().min(1000).max(MCP_TUR_SINIRI).optional().describe(`Number of simulation runs (default 10,000, at most ${MCP_TUR_SINIRI})`);
+const turSema = z.number().int().min(1000).max(MCP_TUR_SINIRI).optional().describe(`Number of simulation runs (default 10,000, at most ${MCP_TUR_SINIRI}; large projects are capped so that runs × tasks ≤ ${MCP_HESAP_BUTCESI.toLocaleString('en-US')})`);
 
 class KullaniciHatasi extends Error {}
 
@@ -87,10 +93,16 @@ function projeAl(a: Kaynak): Proje {
   return p;
 }
 
+/** Bütçe yüzünden turu kısaltılan sonuçlar: istenen tur sayısı (özete yazılır). */
+const kisaltilan = new WeakMap<Sonuc, number>();
+
 function hesapla(p: Proje, dil: 'tr' | 'en', tur?: number, hedef?: string): Sonuc {
   const b = dogrula(p);
   if (hataVar(b)) throw new KullaniciHatasi('Proje hatalı:\n- ' + b.filter((x) => x.seviye === 'hata').map((x) => bulguMetni(x, dil)).join('\n- '));
-  return simuleEt(p, { tur: tur ?? 10000, hedefGun: hedef ? isGunuSay(p.baslangic, hedef, p.tatiller) : undefined });
+  const istenen = tur ?? 10000, kullanilan = turSiniri(p.isler.length, istenen);
+  const sonuc = simuleEt(p, { tur: kullanilan, hedefGun: hedef ? isGunuSay(p.baslangic, hedef, p.tatiller) : undefined });
+  if (kullanilan < istenen) kisaltilan.set(sonuc, istenen);
+  return sonuc;
 }
 
 const yuvarla = (x: number, b = 1) => Math.round(x * 10 ** b) / 10 ** b;
@@ -117,6 +129,8 @@ function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
     tur: s.tur,
     tohum: s.tohum,
   };
+  const istenen = kisaltilan.get(s);
+  if (istenen) o.turKisaltildi = { istenen, kullanilan: s.tur, neden: `tur × iş sayısı en çok ${MCP_HESAP_BUTCESI.toLocaleString('tr-TR')} / runs × tasks capped at ${MCP_HESAP_BUTCESI.toLocaleString('en-US')}` };
   if (s.hedef) o.hedef = { tarih: bitisTarihi(p.baslangic, Math.max(1, s.hedef.gun), p.tatiller), gun: s.hedef.gun, olasilik: yuvarla(s.hedef.olasilik, 3) };
   if (s.riskler) {
     o.ortakRiskler = s.riskler.map((r) => ({ kod: r.kod, ad: r.ad, gerceklesme: yuvarla(r.gerceklesme, 3), gerceklesinceTerminKaymasiGun: yuvarla(r.etki), ortalamaGecikmeGun: yuvarla(r.ortalamaGecikme) }));

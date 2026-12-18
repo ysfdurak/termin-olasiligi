@@ -293,7 +293,7 @@ Ortak kısım (Caddy, `web` ağı, Cloudflare kaynak kısıtı) el kitabında. B
 | `ysfdurak.com/sunucu/altyapi/Caddyfile` | `termin.ysfdurak.com { import uygulama termin:8080 }` |
 
 **Yedek yok**, çünkü sunucuda veri yok. MCP açık ve anahtarsız: tüm araçlar salt okunur ve hiçbir şey
-saklanmıyor; kötüye kullanıma karşı IP başına dakikada 60 istek ve en çok 20.000 tur.
+saklanmıyor; kötüye kullanıma karşı IP başına dakikada 60 istek ve en çok 20.000 tur; ayrıca bir hesapta tur × iş sayısı en çok 1.000.000 (simülasyon istek iş parçacığında koştuğu için: 500 işte 20.000 tur sunucuyu ~3,5 sn kilitliyordu, ön test 18 Aralık 2026).
 
 **[doğrulanacak]** Docker imajı bu ortamda derlenemedi (Docker yok). CI'daki `docker` işi derleyip
 sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör.
