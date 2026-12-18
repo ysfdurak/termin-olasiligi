@@ -66,7 +66,7 @@ export function ornekProjeler(bugunTarih: string = bugun(), dil: Dil = 'tr'): Pr
     planla({
       id: 'ornek-iade',
       ad: d('İade sürecinin yeniden tasarımı', 'Returns process redesign'),
-      aciklama: d('Yıldız Ev & Yaşam deposu. Sıfırdan proje: yalnızca üç noktalı tahmin var. Sistem ve saha olmak üzere iki paralel kol.', 'Yıldız Ev & Yaşam warehouse. A new project with three-point estimates only. Two parallel streams: systems and floor.'),
+      aciklama: d('Yıldız Ev & Yaşam, Gebze Ana Dağıtım Merkezi. Sıfırdan proje: yalnızca üç noktalı tahmin var. Sistem ve saha olmak üzere iki paralel kol.', 'Yildiz Home & Living, Gebze Main Distribution Centre. A new project with three-point estimates only. Two parallel streams: systems and floor.'),
       baslangic: gelecek,
       isler: isler([
         ['A', ['Mevcut iade sürecinin haritalanması', 'Map the current returns process'], 2, 3, 5, '', 'Süreç geliştirme', 'Analiz'],
@@ -87,7 +87,7 @@ export function ornekProjeler(bugunTarih: string = bugun(), dil: Dil = 'tr'): Pr
     planla({
       id: 'ornek-panel',
       ad: d('Depo performans paneli devreye alma', 'Warehouse performance dashboard rollout'),
-      aciklama: d('Sürmekte olan proje: ilk işler bitti, gerçek süreleri girildi. Veri, pano ve altyapı olmak üzere üç paralel kol.', 'A project under way: the first tasks are done and their actual durations entered. Three parallel streams: data, dashboard and infrastructure.'),
+      aciklama: d('Yıldız Ev & Yaşam, Gebze Ana Dağıtım Merkezi. Sürmekte olan proje: ilk işler bitti, gerçek süreleri girildi. Veri, pano ve altyapı olmak üzere üç paralel kol.', 'Yildiz Home & Living, Gebze Main Distribution Centre. A project under way: the first tasks are done and their actual durations entered. Three parallel streams: data, dashboard and infrastructure.'),
       baslangic: gecmis,
       durumTarihi: bugunTarih,
       isler: isler([
