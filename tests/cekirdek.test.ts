@@ -94,6 +94,9 @@ test('Doğrulama kuralları', () => {
   assert.ok(kodlar(temel([is('A', ['A'])])).includes('kendine_oncul'));
   assert.ok(kodlar(temel([is('A'), is('A')])).includes('kod_tekrar'));
   assert.ok(kodlar(temel([is('A', ['C']), is('B', ['A']), is('C', ['B'])])).includes('dongu'));
+  // Ek tur (19 Aralık 2026): döngü iletisi döngüdeki işleri sırasıyla söyler; döngüye bağlı ardıllar "döngüde" sayılmaz.
+  const dongu = dogrula(temel([is('A', ['B']), is('B', ['A']), is('C', ['B']), is('D', ['C'])])).find((b) => b.kod === 'dongu');
+  assert.ok(dongu?.isler && ['A → B → A', 'B → A → B'].includes(dongu.isler.join(' → ')), String(dongu?.isler));
   assert.ok(kodlar(temel([is('<img>')])).includes('kod_bicim'));
   assert.ok(kodlar(temel([is('A', [], 2, 2, 2)])).includes('tek_nokta'));
   assert.ok(kodlar(temel([is('A'), is('B', ['A']), is('C')])).includes('kopuk'));

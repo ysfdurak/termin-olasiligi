@@ -258,7 +258,28 @@ export function siraBul(isler: Is[]): { tamam: boolean; sira: number[]; dongu: s
     for (const j of ardil[i]) if (--giris[j] === 0) kuyruk.push(j);
   }
   const tamam = sira.length === isler.length;
-  return { tamam, sira, dongu: tamam ? [] : isler.filter((_, i) => giris[i] > 0).map((is) => is.kod) };
+  return { tamam, sira, dongu: tamam ? [] : donguBul(isler, giris, indeks) };
+}
+
+/**
+ * Sıralanamayan işlerin içinden asıl döngüyü öncül → ardıl sırasıyla çıkarır (A → B → A). Sıralanamayan her işin en az bir
+ * öncülü de sıralanamamıştır; öncüllerden geriye yürüyünce bir iş ikinci kez görülür, ikisinin arası döngüdür. Eskiden döngüye
+ * bağlı bütün ardıllar da "döngüde" yazılıyordu (ek tur, 19 Aralık 2026).
+ */
+function donguBul(isler: Is[], giris: number[], indeks: Map<string, number>): string[] {
+  const kalan = (i: number) => giris[i] > 0;
+  let i = giris.findIndex((g) => g > 0);
+  const yol: number[] = [];
+  const gorulen = new Map<number, number>();
+  while (!gorulen.has(i)) {
+    gorulen.set(i, yol.length);
+    yol.push(i);
+    const o = isler[i].onculler.map((k) => indeks.get(k)!).find(kalan);
+    if (o === undefined) return isler.filter((_, j) => kalan(j)).map((is) => is.kod);
+    i = o;
+  }
+  const halka = yol.slice(gorulen.get(i)).reverse();
+  return [...halka, halka[0]].map((j) => isler[j].kod);
 }
 
 function ataKumeleri(isler: Is[], sira: number[]): Map<string, Set<string>> {
