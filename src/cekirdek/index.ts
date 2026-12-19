@@ -1,8 +1,8 @@
 // Çekirdeğin dış yüzü: web, Worker ve MCP yalnızca buradan alır.
 export * from './tipler.ts';
 export { dogrula, hataVar, bittiMi, riskBos, veriTarihiEski, veriTarihiGerekli, siraBul, SINIR, tarihGecerli } from './ag.ts';
-export { enOynatan, riskSirasi, simuleEt, deterministikPlan, klasikPert, yuzdelik, olasilik, VARSAYILAN_TUR, EN_COK_TUR } from './simulasyon.ts';
-export { senaryoDene, senaryoUygula } from './senaryo.ts';
+export { enOynatan, riskSirasi, simuleEt, simuleEtAdim, sonunaKadar, deterministikPlan, klasikPert, yuzdelik, olasilik, VARSAYILAN_TUR, EN_COK_TUR } from './simulasyon.ts';
+export { senaryoDene, senaryoDeneAdim, senaryoUygula } from './senaryo.ts';
 export type { Degisiklik, SenaryoSonucu } from './senaryo.ts';
 export { tahminSapmasi, kalibrasyonYorumu, KALIBRASYON_ESIGI, tamponOnerisi, kalibrasyonDegisiklikleri, HEDEF_ASMA, BUZULME } from './sapma.ts';
 export { bitisTarihi, isGunuSay, ilkIsGunu, gecenIsGunu, atlananTatil, bugun, sabitResmiTatiller } from './takvim.ts';

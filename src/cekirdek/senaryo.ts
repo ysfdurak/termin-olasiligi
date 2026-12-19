@@ -1,7 +1,7 @@
 // Senaryo: bir ya da birkaç işin tahmini değişirse sonuç ne olur?
 // İki hesap AYNI tohumla yapılır (ortak rastgele sayılar): fark gürültüden değil, değişiklikten gelir.
 import { bittiMi } from './ag.ts';
-import { simuleEt, tohumBul } from './simulasyon.ts';
+import { simuleEtAdim, sonunaKadar, tohumBul } from './simulasyon.ts';
 import type { Proje, SimSecenek, Sonuc } from './tipler.ts';
 
 export interface Degisiklik {
@@ -34,11 +34,16 @@ export function senaryoUygula(p: Proje, degisiklikler: Degisiklik[]): Proje {
 }
 
 export function senaryoDene(p: Proje, degisiklikler: Degisiklik[], secenek?: SimSecenek): SenaryoSonucu {
+  return sonunaKadar(senaryoDeneAdim(p, degisiklikler, secenek));
+}
+
+/** senaryoDene'nin adımlı hâli (simuleEtAdim'e bakın); sonuç birebir aynı. */
+export function* senaryoDeneAdim(p: Proje, degisiklikler: Degisiklik[], secenek?: SimSecenek, adim = Infinity): Generator<void, SenaryoSonucu> {
   const tohum = tohumBul(secenek);
   const s = { ...secenek, tohum };
   const yeni = senaryoUygula(p, degisiklikler);
-  const once = simuleEt(p, s);
-  const sonra = simuleEt(yeni, s);
+  const once = yield* simuleEtAdim(p, s, adim);
+  const sonra = yield* simuleEtAdim(yeni, s, adim);
   const fark: SenaryoSonucu['fark'] = { p50: sonra.p50 - once.p50, p85: sonra.p85 - once.p85, p95: sonra.p95 - once.p95 };
   if (once.plan && sonra.plan) fark.plan = sonra.plan.olasilik - once.plan.olasilik;
   return { once, sonra, fark, proje: yeni };

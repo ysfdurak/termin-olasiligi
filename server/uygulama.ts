@@ -4,7 +4,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CSP_UYGULAMA, GovdeHatasi, baslikYaz, govdeOku, hizSiniri, istemciIp, kaynakIzinli } from './guvenlik.ts';
-import { mcpIsleyici } from './mcp.ts';
+import { HAFIF_ARACLAR, mcpIsleyici } from './mcp.ts';
 
 const TUR: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -46,9 +46,22 @@ export function uygulama(ayar: Ayar) {
     ? geriBildirimMeta(readFileSync(indexYolu, 'utf8'), ayar.geriBildirim) : null;
   const grafikYolu = resolve(kok, '..', 'dist-mcp-app', 'egri.html');
   const grafikHtml = existsSync(grafikYolu) ? readFileSync(grafikYolu, 'utf8') : null;
-  const mcp = mcpIsleyici({ grafikHtml, kayit: ayar.kayit });
   const mcpSinir = hizSiniri(ayar.mcpDakikada);
   const sayfaSinir = hizSiniri(ayar.sayfaDakikada);
+  /**
+   * Aynı anda en çok 1 ağır hesap (karar 19 Aralık 2026, B). Bütçeli bir hesap bile ~0,3 sn (yüklü makinede 1 sn) sürüyor;
+   * IP başına dakikada 60 istekle 3-4 IP ortak VPS'teki sunucuyu doyurabiliyordu. Hesap artık adım adım koşar (mcp.ts → adimla):
+   * adımlar arasında gelen istekler okunur; ağır hesap sürerken gelen ikinci ağır istek 429 "meşgul" alır, sayfa istekleri
+   * beklemez. Bayrak, hesap biter bitmez (araç dönerken, yanıt yazılmadan önce: mcp.ts → hesapBitti) iner; yanıtı alır almaz
+   * sıradaki aracı çağıran istemci meşgul görmez. Ağır sayılmayanlar: örnek listesi ve proje yükleme; el sıkışma, araç listesi.
+   */
+  const agirMi = (g: unknown) =>
+    (Array.isArray(g) ? g : [g]).some((m: any) => m && m.method === 'tools/call' && !HAFIF_ARACLAR.has(String(m.params?.name)));
+  let agirHesap = false;
+  const birak = () => {
+    agirHesap = false;
+  };
+  const mcp = mcpIsleyici({ grafikHtml, kayit: ayar.kayit, hesapBitti: birak });
 
   function json(res: ServerResponse, durum: number, govde: unknown) {
     baslikYaz(res, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -96,7 +109,18 @@ export function uygulama(ayar: Ayar) {
           return json(res, 400, { jsonrpc: '2.0', error: { code: -32700, message: 'Geçersiz JSON' }, id: null });
         }
         baslikYaz(res, { 'Cache-Control': 'no-store' });
-        return await mcp.isle(req, res, govde);
+        if (!agirMi(govde)) return await mcp.isle(req, res, govde);
+        if (agirHesap) {
+          baslikYaz(res, { 'Retry-After': '2' });
+          const id = Array.isArray(govde) ? null : ((govde as any)?.id ?? null);
+          return json(res, 429, { jsonrpc: '2.0', id, error: { code: -32000, message: 'Server busy: another calculation is running. Try again in a few seconds. / Sunucu meşgul: başka bir hesap sürüyor, birkaç saniye sonra tekrar deneyin.' }, hata: 'Sunucu meşgul: başka bir hesap sürüyor, birkaç saniye sonra tekrar deneyin.' });
+        }
+        agirHesap = true;
+        try {
+          return await mcp.isle(req, res, govde);
+        } finally {
+          birak(); // araç hiç koşmadıysa (geçersiz istek) bayrak burada bırakılır
+        }
       }
 
       if (req.method !== 'GET' && req.method !== 'HEAD') {

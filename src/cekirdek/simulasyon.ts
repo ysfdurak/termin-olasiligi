@@ -48,6 +48,22 @@ export function tohumBul(s?: SimSecenek): number {
  * Aynı proje + aynı tohum = aynı sonuç (web, Worker ve MCP aynı sayıyı gösterir).
  */
 export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
+  return sonunaKadar(simuleEtAdim(p, secenek));
+}
+
+/** Adımlı hesabı tek seferde bitirir (tarayıcı, Worker, testler). */
+export function sonunaKadar<T>(g: Generator<void, T>): T {
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+
+/**
+ * simuleEt'in adımlı hâli: her `adim` turda bir durur (yield). Sunucu adımlar arasında olay döngüsüne döner; hesap sürerken
+ * gelen istekler okunur (aynı anda tek ağır hesap sınırı, 19 Aralık 2026). Rastgele sayı sırası aynıdır: sonuç simuleEt'le
+ * birebir aynı (web, Worker ve MCP aynı sayıyı gösterir). adim verilmezse hiç durmaz.
+ */
+export function* simuleEtAdim(p: Proje, secenek?: SimSecenek, adim = Infinity): Generator<void, Sonuc> {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const bulgular = dogrula(p);
   if (hataVar(bulgular)) throw new Error('Proje hatalı; önce doğrulama hatalarını düzeltin.');
@@ -127,6 +143,7 @@ export function simuleEt(p: Proje, secenek?: SimSecenek): Sonuc {
       }
       ornekTur = o;
     }
+    if ((k + 1) % adim === 0 && k + 1 < tur) yield;
   }
 
   const sirali = toplamlar.slice().sort();
