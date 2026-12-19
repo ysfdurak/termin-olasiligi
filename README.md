@@ -68,7 +68,7 @@ Aynı çekirdek bir MCP sunucusu olarak da çalışır: `https://termin.ysfdurak
 
 **Yerelde (stdio):** sunucu kurmadan da çalışır: `npm ci && npm run build && npm run mcp:stdio`. Claude Desktop ayarı: `{"command": "node", "args": ["<depo>/server/stdio.ts"]}` (Node 22.18+). Glama'nın derleme testi de bu girişi kullanır.
 
-**MCP dizinleri:** Claude bağlayıcı dizini başvuru metinleri [docs/BAGLAYICI_DIZINI.md](docs/BAGLAYICI_DIZINI.md); resmî MCP Registry kaydı `server.json` (`io.github.ysfdurak/termin-olasiligi`), yayın `.github/workflows/mcp-kayit.yml` ile elle (Actions → MCP Registry kaydı → Run workflow). Glama ve PulseMCP kaydı bu listeden kendiliğinden alır.
+**MCP dizinleri:** Claude bağlayıcı dizini başvuru metinleri [docs/BAGLAYICI_DIZINI.md](docs/BAGLAYICI_DIZINI.md); resmî MCP Registry kaydı `server.json` (`io.github.ysfdurak/termin-olasiligi`), yayın `.github/workflows/mcp-kayit.yml` ile kendiliğinden (ana dalda `server.json` sürümü değişince; elle de: Actions → MCP Registry kaydı → Run workflow). Glama ve PulseMCP kaydı bu listeden kendiliğinden alır.
 
 Sunucu durumsuzdur: araçlar ya hazır örnek kimliği ya da proje nesnesi alır; yazan araçlar projeyi
 kaydetmez, güncel nesneyi döner. Bütün araçlar salt okunurdur.
