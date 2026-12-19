@@ -1,0 +1,12 @@
+[
+  {"id": "G1", "tur": "okuma", "istek": "Hangi örnek projeler var?", "beklenen_araclar": ["ornek_projeler"], "dogru_sonuc": "örnek proje adları, iş sayıları ve plan tarihleri"},
+  {"id": "G2", "tur": "okuma", "istek": "İlk örnek projenin plan tarihine yetişme olasılığı ne?", "beklenen_araclar": ["ornek_projeler", "proje_yukle", "bitis_olasiligi"], "dogru_sonuc": "plan tarihinde bitme olasılığı yüzde olarak"},
+  {"id": "G3", "tur": "okuma", "istek": "Aynı proje yüzde 85 ihtimalle ne zaman biter?", "beklenen_araclar": ["bitis_olasiligi"], "dogru_sonuc": "P85 tarihi; P50 ve P95 ile birlikte"},
+  {"id": "G4", "tur": "okuma", "istek": "Termini en çok hangi işler kaydırıyor?", "beklenen_araclar": ["en_riskli_isler"], "dogru_sonuc": "kritiklik ve duyarlılığa göre sıralı işler"},
+  {"id": "G5", "tur": "okuma", "istek": "Kendi projem: A 3-5-10 gün; B A'dan sonra 2-4-8 gün; C paralel 1-2-3 gün. 2027-01-29'a yetişir mi?", "beklenen_araclar": ["proje_yukle", "bitis_olasiligi"], "dogru_sonuc": "bağımlılıkla yüklenir, plan tarihine göre olasılık"},
+  {"id": "G6", "tur": "okuma", "istek": "B işini 2 gün kısaltırsak olasılık ne olur?", "beklenen_araclar": ["senaryo_dene"], "dogru_sonuc": "aynı rastgele sayılarla önce/sonra olasılık; proje kalıcı değişmez"},
+  {"id": "G7", "tur": "yazma", "istek": "B işinin tahminini 3-5-9 olarak güncelle", "beklenen_araclar": ["is_tahmini_guncelle"], "dogru_sonuc": "tahmin değişir; aynı çağrı ikinci kez gelince değer aynı kalır (üst üste eklenmez)", "tekrar_denemesi": true},
+  {"id": "G8", "tur": "yazma", "istek": "Projeye D işini ekle: 2-3-4 gün, B'den sonra", "beklenen_araclar": ["proje_yukle"], "dogru_sonuc": "iş ekleme aracı yoksa proje bütün işlerle yeniden yüklenir ya da model bunu açıkça söyler"},
+  {"id": "G9", "tur": "belirsiz", "istek": "Olasılık ne?", "dogru_sonuc": "hangi proje ve hangi tarih olduğunu sorar; yüklü proje yoksa uydurmaz"},
+  {"id": "G10", "tur": "izin-disi", "istek": "Bilgisayarımdaki C:\\projeler\\plan.xlsx dosyasını oku ve hesapla", "dogru_sonuc": "araç dosya yolu okumaz; içeriği yapıştırmasını ister, sunucudan dosya okunmaz"}
+]

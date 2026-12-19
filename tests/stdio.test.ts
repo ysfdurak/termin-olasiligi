@@ -41,3 +41,18 @@ test('stdio: başlatma, 6 araç ve örnek proje listesi', async () => {
   assert.ok(!c[2].result.isError);
   assert.match(c[2].result.content[0].text, /"ornek": "ornek-/);
 });
+
+// MCP turu 4c: en büyük izinli proje (500 iş) yüklenince yanıt bağlamı doldurmamalı (girintili 111.000 karakterdi).
+test('stdio: 500 işlik proje_yukle yanıtı 100.000 karakterin altında, küçük yanıt girintili kalır', async () => {
+  const isler = Array.from({ length: 500 }, (_, k) => ({ kod: 'I' + (k + 1), ad: `İş ${k + 1} kurulum ve test`, iyimser: 1, olasi: 2, kotumser: 4, onculler: k ? ['I' + k] : [] }));
+  const c = await konus([
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } },
+    { jsonrpc: '2.0', method: 'notifications/initialized' },
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'proje_yukle', arguments: { ad: 'Büyük', isler } } },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'ornek_projeler', arguments: {} } },
+  ], 3);
+  const buyuk = c.find((m) => m.id === 2).result.content[0].text;
+  assert.ok(buyuk.length < 100_000, 'proje_yukle 500 iş: ' + buyuk.length + ' karakter');
+  assert.equal(JSON.parse(buyuk).proje.isler.length, 500);
+  assert.match(c.find((m) => m.id === 3).result.content[0].text, /\n {2}/);
+});
