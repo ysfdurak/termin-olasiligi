@@ -293,12 +293,16 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
         const dil = a.dil || 'tr';
         const p = projeAl(a);
         hesapla(p, dil, 1000);
+        // Tur 2 (19 Aralık 2026): senaryo iki hesap yapar ve bütçeyi atlıyordu (500 iş × 20.000 tur × 2 → sunucu ~14 sn
+        // kilitli, sayfa da açılmıyordu). Bütçe öteki araçlarla aynı; kısaltma iki özette de yazılır.
+        const istenen = a.tur ?? 10000, kullanilan = turSiniri(p.isler.length, istenen);
         let r;
         try {
-          r = senaryoDene(p, a.degisiklikler, { tur: a.tur ?? 10000 });
+          r = senaryoDene(p, a.degisiklikler, { tur: kullanilan });
         } catch (e) {
           throw new KullaniciHatasi((e as Error).message);
         }
+        if (kullanilan < istenen) for (const x of [r.once, r.sonra]) kisaltilan.set(x, istenen);
         const fark = (x: number) => yuvarla(x);
         return metin({
           once: ozet(p, r.once, dil),
