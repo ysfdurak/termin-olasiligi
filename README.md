@@ -126,7 +126,7 @@ Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVEN
   Etkin HTML içeren yedek reddedilir. CSV dışa aktarımında formül enjeksiyonu önlenir.
 - **Sunucu:** Dizin gezme yok, gövde sınırı (413), IP başına hız sınırı (429; IP yalnız özel ağdaki
   vekilden), tarayıcıdan gelen MCP isteğinde Origin denetimi, beklenmeyen hatada genel ileti.
-  MCP'de tur sayısı en çok 20.000; büyük projede tur × iş sayısı 1.000.000'u geçmez (500 işte 2.000 tur), kısaltılırsa sonuçta `turKisaltildi` yazar.
+  MCP'de tur sayısı en çok 20.000; büyük projede tur × iş sayısı 1.000.000'u geçmez (500 işte 2.000 tur), kısaltılırsa sonuçta `turKisaltildi` yazar. Aynı anda en çok bir hesap yapılır; o sırada gelen ikinci hesap isteği 429 "sunucu meşgul" (`Retry-After: 2`) alır.
 - **Konteyner:** root olmayan kullanıcı, `read_only`, `cap_drop: ALL`, `no-new-privileges`,
   bellek/süreç/kayıt sınırı, port açmadan ortak `web` ağı.
 - **Ölçüm:** Yalnız resmî demo adresinde anonim ekran ve işlem adları (ortak ölçüm servisi);

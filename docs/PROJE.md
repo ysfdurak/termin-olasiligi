@@ -293,7 +293,7 @@ Ortak kısım (Caddy, `web` ağı, Cloudflare kaynak kısıtı) el kitabında. B
 | `ysfdurak.com/sunucu/altyapi/Caddyfile` | `termin.ysfdurak.com { import uygulama termin:8080 }` |
 
 **Yedek yok**, çünkü sunucuda veri yok. MCP açık ve anahtarsız: tüm araçlar salt okunur ve hiçbir şey
-saklanmıyor; kötüye kullanıma karşı IP başına dakikada 60 istek ve en çok 20.000 tur; ayrıca bir hesapta tur × iş sayısı en çok 1.000.000 (simülasyon istek iş parçacığında koştuğu için: 500 işte 20.000 tur sunucuyu ~3,5 sn kilitliyordu, ön test 18 Aralık 2026).
+saklanmıyor; kötüye kullanıma karşı IP başına dakikada 60 istek ve en çok 20.000 tur; ayrıca bir hesapta tur × iş sayısı en çok 1.000.000 (simülasyon istek iş parçacığında koştuğu için: 500 işte 20.000 tur sunucuyu ~3,5 sn kilitliyordu, ön test 18 Aralık 2026). Aynı anda en çok 1 ağır hesap yapılır; ikincisi 429 "meşgul" alır. Hesap adım adım koşar (~50.000 iş-turunda bir olay döngüsüne döner), bu yüzden hesap sürerken sayfa açılır (karar 19 Aralık 2026). Daha iyisi hesabı `worker_threads`'e taşımak (ayrı iş: kurum kitinde süreç sayısını ve bellek ölçümünü değiştirir).
 
 **[doğrulanacak]** Docker imajı bu ortamda derlenemedi (Docker yok). CI'daki `docker` işi derleyip
 sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör.
@@ -496,6 +496,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2026-12-19 | 0.3.1 | Kullanıcı kararı: MCP'de aynı anda en çok 1 ağır hesap (bitiş olasılığı, en riskli işler, senaryo, tahmin güncelleme); hesap sürerken gelen ikinci ağır istek 429 "meşgul" ve `Retry-After: 2` alır. Bunun için simülasyon adımlı oldu (`simuleEtAdim`, `senaryoDeneAdim`: ~50.000 iş-turunda bir olay döngüsüne döner; rastgele sayı sırası aynı, sonuç birebir aynı); hesap sürerken sayfa ve `/healthz` beklemez. Tur × iş bütçesi 1.000.000 kaldı. `tests/kararlar-19.test.ts` |
 | 2026-12-17 | 0.3.0 | 19. tarama: geçmişte başlayan projede veri tarihi istenir; süresi yazılmamış biten iş hatadır; biten iş veri tarihinden sonraya taşınmaz; iş silinince zincir korunur ve geri alınır; yinelenen kod öncülleri bozmaz; iki sekme birbirini ezmez; kendi Excel çıktısı ve Windows-1254 CSV okunur; Excel'e "Varsayımlar" sayfası; boş risk hesaba girmez; sabit tohum; telefonda iş kartları; ekran testleri ve haftalık hoyrat testi |
 | 2026-11-30 | 0.2.0 | Güncellik Radarı: kaynak kısıtı (iki geçişli seri zamanlama), tatil takvimi, ortak risk; web ayar kartı ve risk etkisi tablosu; MCP proje şemasına `tatiller`, `kaynakKisiti`, `riskler`; 10 yeni test |
 | 2026-11-16 | — | Kapsam dokümanı (Claude Docs) |

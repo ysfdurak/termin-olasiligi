@@ -8,7 +8,7 @@ import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@model
 import { z } from 'zod';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDene, simuleEt, tahminSapmasi, tamponOnerisi, SINIR,
+  DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR,
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
@@ -96,11 +96,30 @@ function projeAl(a: Kaynak): Proje {
 /** Bütçe yüzünden turu kısaltılan sonuçlar: istenen tur sayısı (özete yazılır). */
 const kisaltilan = new WeakMap<Sonuc, number>();
 
-function hesapla(p: Proje, dil: 'tr' | 'en', tur?: number, hedef?: string): Sonuc {
+/**
+ * Adımlı hesabı olay döngüsüne dönerek bitirir: her adım ~ADIM_IS iş-turu (birkaç ms). Hesap sürerken gelen istekler okunur;
+ * ağır hesap sürerken ikinci ağır istek 429 alır, sayfa istekleri beklemez (server/uygulama.ts, 19 Aralık 2026).
+ */
+const ADIM_IS = 50_000;
+const adimBoyu = (isSayisi: number) => Math.max(1, Math.floor(ADIM_IS / Math.max(1, isSayisi)));
+async function adimla<T>(g: Generator<void, T>): Promise<T> {
+  let r = g.next();
+  while (!r.done) {
+    await new Promise<void>((tamam) => setImmediate(tamam));
+    r = g.next();
+  }
+  return r.value;
+}
+
+function dogrulaVeyaHata(p: Proje, dil: 'tr' | 'en') {
   const b = dogrula(p);
   if (hataVar(b)) throw new KullaniciHatasi('Proje hatalı:\n- ' + b.filter((x) => x.seviye === 'hata').map((x) => bulguMetni(x, dil)).join('\n- '));
+}
+
+async function hesapla(p: Proje, dil: 'tr' | 'en', tur?: number, hedef?: string): Promise<Sonuc> {
+  dogrulaVeyaHata(p, dil);
   const istenen = tur ?? 10000, kullanilan = turSiniri(p.isler.length, istenen);
-  const sonuc = simuleEt(p, { tur: kullanilan, hedefGun: hedef ? isGunuSay(p.baslangic, hedef, p.tatiller) : undefined });
+  const sonuc = await adimla(simuleEtAdim(p, { tur: kullanilan, hedefGun: hedef ? isGunuSay(p.baslangic, hedef, p.tatiller) : undefined }, adimBoyu(p.isler.length)));
   if (kullanilan < istenen) kisaltilan.set(sonuc, istenen);
   return sonuc;
 }
@@ -159,7 +178,10 @@ function metin(o: unknown) {
   return { content: [{ type: 'text' as const, text: JSON.stringify(o, null, 2) }] };
 }
 
-export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; kayit: (m: string) => void }) {
+/** Simülasyon yapmayan araçlar: aynı anda tek ağır hesap sınırına girmez (server/uygulama.ts). */
+export const HAFIF_ARACLAR = new Set(['ornek_projeler', 'proje_yukle']);
+
+export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { grafikHtml: string | null; kayit: (m: string) => void; hesapBitti?: () => void }) {
   function sar<T>(ad: string, f: (a: T) => any) {
     return async (a: T) => {
       try {
@@ -168,13 +190,16 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
         if (e instanceof KullaniciHatasi || e instanceof DosyaHatasi) return { isError: true, content: [{ type: 'text' as const, text: e.message }] };
         kayit(`MCP hatası (${ad}): ${(e as Error)?.stack || e}`);
         return { isError: true, content: [{ type: 'text' as const, text: 'İstek işlenemedi.' }] };
+      } finally {
+        // Hesap bitti: yanıt yazılmadan önce haber verilir (yanıtı alıp hemen yeni hesap isteyen istemci meşgul görmesin).
+        if (!HAFIF_ARACLAR.has(ad)) hesapBitti();
       }
     };
   }
 
   function sunucuKur() {
     const s = new McpServer(
-      { name: 'termin-olasiligi', version: '0.3.0' },
+      { name: 'termin-olasiligi', version: '0.3.1' },
       {
         instructions:
           'Termin gives the finish date of a project as a probability, using Monte Carlo simulation. Durations are working days (weekends excluded). ' +
@@ -248,10 +273,10 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
         annotations: OKU,
         _meta: { ui: { resourceUri: URI } },
       },
-      sar('bitis_olasiligi', (a: Kaynak & { tarih?: string; tur?: number }) => {
+      sar('bitis_olasiligi', async (a: Kaynak & { tarih?: string; tur?: number }) => {
         const dil = a.dil || 'tr';
         const p = projeAl(a);
-        const s = hesapla(p, dil, a.tur, a.tarih);
+        const s = await hesapla(p, dil, a.tur, a.tarih);
         const o = ozet(p, s, dil);
         if (a.tarih && o.hedef) (o.hedef as Record<string, unknown>).tarih = a.tarih;
         return {
@@ -269,9 +294,9 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
         inputSchema: z.object({ ...kaynak, adet: z.number().int().min(1).max(50).optional().describe('How many tasks (default 5)'), tur: turSema }),
         annotations: OKU,
       },
-      sar('en_riskli_isler', (a: Kaynak & { adet?: number; tur?: number }) => {
+      sar('en_riskli_isler', async (a: Kaynak & { adet?: number; tur?: number }) => {
         const p = projeAl(a);
-        const s = hesapla(p, a.dil || 'tr', a.tur);
+        const s = await hesapla(p, a.dil || 'tr', a.tur);
         const uyarilar = uyariMetinleri(p, a.dil || 'tr');
         return metin({ proje: p.ad, p85: tarihli(p, s.p85), isler: riskliler(p, s, a.adet ?? 5), ...(uyarilar.length ? { uyarilar } : {}) });
       }),
@@ -289,16 +314,16 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
         }),
         annotations: OKU,
       },
-      sar('senaryo_dene', (a: Kaynak & { degisiklikler: { kod: string; iyimser: number; olasi: number; kotumser: number }[]; tur?: number }) => {
+      sar('senaryo_dene', async (a: Kaynak & { degisiklikler: { kod: string; iyimser: number; olasi: number; kotumser: number }[]; tur?: number }) => {
         const dil = a.dil || 'tr';
         const p = projeAl(a);
-        hesapla(p, dil, 1000);
+        dogrulaVeyaHata(p, dil);
         // Tur 2 (19 Aralık 2026): senaryo iki hesap yapar ve bütçeyi atlıyordu (500 iş × 20.000 tur × 2 → sunucu ~14 sn
         // kilitli, sayfa da açılmıyordu). Bütçe öteki araçlarla aynı; kısaltma iki özette de yazılır.
         const istenen = a.tur ?? 10000, kullanilan = turSiniri(p.isler.length, istenen);
         let r;
         try {
-          r = senaryoDene(p, a.degisiklikler, { tur: kullanilan });
+          r = await adimla(senaryoDeneAdim(p, a.degisiklikler, { tur: kullanilan }, adimBoyu(p.isler.length)));
         } catch (e) {
           throw new KullaniciHatasi((e as Error).message);
         }
@@ -328,7 +353,7 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
         }),
         annotations: OKU,
       },
-      sar('is_tahmini_guncelle', (a: Kaynak & { kod: string; iyimser?: number; olasi?: number; kotumser?: number; gerceklesen?: number }) => {
+      sar('is_tahmini_guncelle', async (a: Kaynak & { kod: string; iyimser?: number; olasi?: number; kotumser?: number; gerceklesen?: number }) => {
         const dil = a.dil || 'tr';
         const p = projeAl(a);
         const i = p.isler.findIndex((x) => x.kod === a.kod);
@@ -340,8 +365,8 @@ export function mcpIsleyici({ grafikHtml, kayit }: { grafikHtml: string | null; 
           is.gerceklesen = a.gerceklesen;
         }
         const yeni: Proje = { ...p, id: p.id.startsWith('ornek-') ? 'mcp-' + p.id : p.id, isler: p.isler.map((x, j) => (j === i ? is : x)) };
-        const once = hesapla(p, dil);
-        const sonra = hesapla(yeni, dil);
+        const once = await hesapla(p, dil);
+        const sonra = await hesapla(yeni, dil);
         return metin({ guncellenenIs: is, onceP85: tarihli(p, once.p85), sonuc: ozet(yeni, sonra, dil), proje: yeni });
       }),
     );
