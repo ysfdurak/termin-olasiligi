@@ -174,8 +174,16 @@ function riskliler(p: Proje, s: Sonuc, adet: number) {
     .map((x) => ({ kod: x.kod, ad: ad[x.kod], duyarlilik: yuvarla(x.duyarlilik, 2), kritiklik: yuvarla(x.kritiklik, 2), ortalamaSure: yuvarla(x.ortalama), sabit: x.sabit }));
 }
 
+// MCP turu 4c: 500 işlik projede proje_yukle ve is_tahmini_guncelle yanıtı girintiyle 111.000 karakterdi (proje nesnesi
+// geri döner, model sonraki çağrıda onu kullanır). Girinti küçük yanıtta okunurluk için kalır; büyükte boşluk atılır.
+export const GIRINTI_SINIRI = 20_000;
+export function jsonMetni(o: unknown): string {
+  const girintili = JSON.stringify(o, null, 2);
+  return girintili.length <= GIRINTI_SINIRI ? girintili : JSON.stringify(o);
+}
+
 function metin(o: unknown) {
-  return { content: [{ type: 'text' as const, text: JSON.stringify(o, null, 2) }] };
+  return { content: [{ type: 'text' as const, text: jsonMetni(o) }] };
 }
 
 /** Simülasyon yapmayan araçlar: aynı anda tek ağır hesap sınırına girmez (server/uygulama.ts). */
@@ -281,7 +289,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         if (a.tarih && o.hedef) (o.hedef as Record<string, unknown>).tarih = a.tarih;
         return {
           structuredContent: { ...o, dil, egri: s.egri.map(([g, q]) => [yuvarla(g, 2), q]), histogram: s.histogram.map(([x, y, n]) => [yuvarla(x, 3), yuvarla(y, 3), n]), riskli: riskliler(p, s, 3) },
-          content: [{ type: 'text' as const, text: JSON.stringify(o, null, 2) }],
+          content: [{ type: 'text' as const, text: jsonMetni(o) }],
         };
       }),
     );
