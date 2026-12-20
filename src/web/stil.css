@@ -36,6 +36,8 @@ code { font: 0.9em ui-monospace, SFMono-Regular, Consolas, monospace; background
 /* Üst şerit */
 .ust { background: var(--murekkep); color: #fff; }
 .ust .ic { max-width: 1120px; margin: 0 auto; padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+/* Geri bildirim düğmesi (34 px, yerel ve kurum kurulumunda) başlığa betikten sonra girer: geniş ekranda başlık baştan o boyda, sayfa aşağı kaymaz (kayma ölçümü, 20 Aralık 2026) */
+@media (min-width: 641px) { .ust .ic { box-sizing: border-box; min-height: calc(34px + 1.5rem); } }
 .marka { display: flex; align-items: center; gap: 0.5rem; color: #fff; text-decoration: none; font-size: 1.2rem; font-weight: 700; }
 .logo path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .logo .p85 { stroke: #f0a35e; }
@@ -178,14 +180,15 @@ input:focus, select:focus, button:focus-visible, a:focus-visible { outline: 2px 
 .tablo-kap { overflow-x: auto; margin: 0.6rem 0; }
 .tablo.duzen td { padding: 0.18rem 0.2rem; }
 .tablo.duzen input, .tablo.duzen select { width: 100%; padding: 0.32rem 0.4rem; font-size: 0.88rem; }
-.tablo.duzen input.kod { width: 4.2rem; font-weight: 700; }
-.tablo.duzen input.sayi { width: 4rem; }
+/* Yazı alanları okunur genişlikte (ekran testi dar yazı alanı denetimi, 20 Aralık 2026): kod en çok 20 harf → 100 px, sayı en çok 12 harf → 80 px */
+.tablo.duzen input.kod { width: 6.25rem; font-weight: 700; }
+.tablo.duzen input.sayi { width: 5rem; }
 .tablo.duzen th { letter-spacing: 0; padding: 0.4rem 0.2rem; font-size: 0.7rem; }
 .tablo.duzen th.genis { min-width: 13rem; }
 .tablo.duzen select { min-width: 6.6rem; }
-.tablo.duzen td:nth-child(10) input { width: 4rem; }
-.tablo.duzen td:nth-child(6) input { min-width: 5rem; }
-.tablo.duzen td:nth-child(7) input, .tablo.duzen td:nth-child(8) input { min-width: 6rem; }
+.tablo.duzen td:nth-child(10) input { width: 5rem; }
+.tablo.duzen td:nth-child(6) input { min-width: 6.5rem; }
+.tablo.duzen td:nth-child(7) input, .tablo.duzen td:nth-child(8) input { min-width: 6.5rem; }
 .satir-hata td { background: var(--kirmizi-z); }
 .satir-uyari td:first-child { box-shadow: inset 3px 0 var(--sari); }
 .satir-bitti input:not(:disabled) { background: #f7f8f5; }
@@ -260,8 +263,9 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
   .tablo.duzen tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.35rem 0.4rem; border: 1px solid var(--cizgi); border-radius: 9px; padding: 0.5rem; margin-bottom: 0.6rem; }
   .tablo.duzen td { grid-column: span 2; border: 0; padding: 0; text-align: left; }
   .tablo.duzen td::before { content: attr(data-etiket); display: block; font-size: 0.72rem; color: var(--soluk); overflow-wrap: anywhere; }
-  .tablo.duzen td.h-kod { grid-column: 1 / span 1; box-shadow: none; }
-  .tablo.duzen td.h-ad { grid-column: 2 / span 4; }
+  /* kod yarım satır (20 harflik alan 40 px'e sıkışmasın), ad altında tam satır */
+  .tablo.duzen td.h-kod { grid-column: 1 / span 3; box-shadow: none; }
+  .tablo.duzen td.h-ad { grid-column: 1 / -1; }
   .tablo.duzen td.h-sil { grid-column: 6; grid-row: 1; align-self: end; text-align: right; }
   .tablo.duzen td.h-yarim { grid-column: span 3; }
   .tablo.duzen td input, .tablo.duzen td select, .tablo.duzen td input.kod, .tablo.duzen td input.sayi { width: 100%; min-width: 0; font-size: 1rem; }
