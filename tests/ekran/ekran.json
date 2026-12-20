@@ -1143,5 +1143,38 @@
     "kabul": "json"
    }
   ]
+ },
+ "iki_sekme": [
+  {
+   "ad": "Örnek proje: A sekmesinde yazılan sorumlu, B sekmesinin başka satırdaki kaydından sonra duruyor",
+   "sayfa": "#/p/ornek-yontem/isler",
+   "a": [
+    {
+     "yaz": [
+      ".tablo.duzen tbody tr >> nth=0 >> td:nth-child(7) input",
+      "Sekme A"
+     ]
+    },
+    {
+     "js": "() => document.activeElement?.blur()"
+    }
+   ],
+   "b": [
+    {
+     "yaz": [
+      ".tablo.duzen tbody tr >> nth=1 >> td:nth-child(7) input",
+      "Sekme B"
+     ]
+    },
+    {
+     "js": "() => document.activeElement?.blur()"
+    }
+   ],
+   "kontrol": "() => { const s = JSON.parse(localStorage.getItem('termin.v1') || '{}'); const p = (s.ornekDegisiklik || {})['ornek-yontem']; const r = (p && p.isler || []).map(x => x.sorumlu || ''); return r.includes('Sekme A') && r.includes('Sekme B') || ('kayıtta sorumlular: ' + (r.filter(Boolean).join(', ') || 'yok')) }"
+  }
+ ],
+ "kayma": {
+  "lcp": 3500,
+  "gerekce": "İlk metin (p.giris-metin) tek React paketi (385 KB) çalışınca çiziliyor; yerel Node sunucusu sıkıştırmadan gönderiyor (canlıda Caddy sıkıştırıyor). Telefonda 2,7–3,2 sn. Düzeltme ilk ekranı HTML'e koymak (React kökü), ayrı iş."
  }
 }

@@ -34,6 +34,7 @@ function Hucre({ deger, degis, bitince, sayi, etiket, ...kalan }) {
       aria-label={etiket}
       value={metin}
       inputMode={sayi ? 'decimal' : undefined}
+      maxLength={sayi ? 12 : kalan.maxLength}
       onChange={(e) => {
         setMetin(e.target.value);
         degis(sayi ? (sayiOku(e.target.value) ?? NaN) : e.target.value);

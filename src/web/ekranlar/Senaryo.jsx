@@ -96,7 +96,7 @@ export function Senaryo({ bellek, proje, sim, gecerli, tur }) {
               {['iyimser', 'olasi', 'kotumser'].map((k) => (
                 <label key={k}>
                   {t('sut_' + k)}
-                  <input inputMode="decimal" className="sayi" value={s[k]} onChange={(e) => degis(i, k, e.target.value)} />
+                  <input inputMode="decimal" maxLength={12} className="sayi" value={s[k]} onChange={(e) => degis(i, k, e.target.value)} />
                 </label>
               ))}
               {satirlar.length > 1 && (
