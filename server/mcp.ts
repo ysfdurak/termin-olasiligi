@@ -24,35 +24,35 @@ const OKU = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, 
 
 const tarihSema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-AA-GG biçiminde olmalı');
 const isSema = z.object({
-  kod: z.string().min(1).max(20),
-  ad: z.string().min(1).max(SINIR.adUzunluk),
-  iyimser: z.number().min(0).max(SINIR.sure),
-  olasi: z.number().min(0).max(SINIR.sure),
-  kotumser: z.number().min(0).max(SINIR.sure),
+  kod: z.string().min(1).max(20).describe('Short unique task code, e.g. "A" or "T12"; used in onculler and in results'),
+  ad: z.string().min(1).max(SINIR.adUzunluk).describe('Task name'),
+  iyimser: z.number().min(0).max(SINIR.sure).describe('Optimistic duration in working days (best case)'),
+  olasi: z.number().min(0).max(SINIR.sure).describe('Most likely duration in working days'),
+  kotumser: z.number().min(0).max(SINIR.sure).describe('Pessimistic duration in working days (worst realistic case)'),
   onculler: z.array(z.string().max(20)).max(SINIR.oncul).optional().describe('Codes of tasks that must finish first'),
-  sorumlu: z.string().max(80).optional(),
-  kategori: z.string().max(60).optional(),
-  durum: z.enum(['bekliyor', 'devam', 'bitti']).optional(),
+  sorumlu: z.string().max(80).optional().describe('Owner of the task; with kaynakKisiti their tasks do not overlap'),
+  kategori: z.string().max(60).optional().describe('Optional group label, e.g. "Design" or "Procurement"'),
+  durum: z.enum(['bekliyor', 'devam', 'bitti']).optional().describe('bekliyor (not started, default), devam (in progress) or bitti (done; give gerceklesen)'),
   gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Actual duration of a finished task (working days); required when durum is "bitti"'),
 });
 const projeSema = z.object({
-  id: z.string().max(40).optional(),
-  ad: z.string().max(120),
+  id: z.string().max(40).optional().describe('Project id; returned by the tools so later calls can refer to it'),
+  ad: z.string().max(120).describe('Project name'),
   baslangic: tarihSema.describe('First working day'),
   planTarihi: tarihSema.optional().describe('Promised finish date'),
   durumTarihi: tarihSema.optional().describe('Status date for a project in progress (today): unfinished tasks cannot start before it'),
-  isler: z.array(isSema).min(1).max(SINIR.is),
+  isler: z.array(isSema).min(1).max(SINIR.is).describe('Tasks with three-point estimates (optimistic, most likely, pessimistic working days) and predecessors'),
   tatiller: z.array(tarihSema).max(SINIR.tatil).optional().describe('Public holidays and closed days; not counted as working days'),
   kaynakKisiti: z.boolean().optional().describe('If true, tasks of the same owner do not run at the same time; the tool orders them by criticality'),
   riskler: z
     .array(
       z.object({
-        kod: z.string().min(1).max(20),
-        ad: z.string().max(SINIR.adUzunluk),
+        kod: z.string().min(1).max(20).describe('Short unique risk code'),
+        ad: z.string().max(SINIR.adUzunluk).describe('Risk name'),
         olasilik: z.number().min(0).max(1).describe('Probability that the risk occurs (0–1)'),
-        iyimser: z.number().min(0).max(SINIR.sure),
-        olasi: z.number().min(0).max(SINIR.sure),
-        kotumser: z.number().min(0).max(SINIR.sure),
+        iyimser: z.number().min(0).max(SINIR.sure).describe('Optimistic delay in working days if the risk occurs'),
+        olasi: z.number().min(0).max(SINIR.sure).describe('Most likely delay in working days if the risk occurs'),
+        kotumser: z.number().min(0).max(SINIR.sure).describe('Pessimistic delay in working days if the risk occurs'),
         isler: z.array(z.string().max(20)).min(1).max(SINIR.is).describe('Codes of affected tasks; the delay is added to all of them together'),
       }),
     )
@@ -207,7 +207,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
 
   function sunucuKur() {
     const s = new McpServer(
-      { name: 'termin-olasiligi', version: '0.3.1' },
+      { name: 'termin-olasiligi', version: '0.3.2' },
       {
         instructions:
           'Termin gives the finish date of a project as a probability, using Monte Carlo simulation. Durations are working days (weekends excluded). ' +
@@ -236,9 +236,9 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         inputSchema: z.object({
           ad: z.string().min(1).max(120).describe('Project name'),
           baslangic: tarihSema.optional().describe('Start date; defaults to the next working day'),
-          planTarihi: tarihSema.optional(),
+          planTarihi: tarihSema.optional().describe('Promised finish date (YYYY-MM-DD), optional'),
           csv: z.string().max(200000).optional().describe('CSV/TSV text separated by ; , or tab'),
-          isler: z.array(isSema).max(SINIR.is).optional(),
+          isler: z.array(isSema).max(SINIR.is).optional().describe('Tasks as a list, instead of csv'),
           dil: kaynak.dil,
         }),
         annotations: OKU,
@@ -318,7 +318,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         description: 'Shows how the result changes if the three-point estimates of one or more unfinished tasks change (both runs use the same random numbers). For "what if we add a developer?": lower the estimates of that task.',
         inputSchema: z.object({
           ...kaynak,
-          degisiklikler: z.array(z.object({ kod: z.string().max(20), iyimser: z.number().min(0).max(SINIR.sure), olasi: z.number().min(0).max(SINIR.sure), kotumser: z.number().min(0).max(SINIR.sure) })).min(1).max(20),
+          degisiklikler: z.array(z.object({ kod: z.string().max(20).describe('Code of the unfinished task to change'), iyimser: z.number().min(0).max(SINIR.sure).describe('New optimistic duration (working days)'), olasi: z.number().min(0).max(SINIR.sure).describe('New most likely duration (working days)'), kotumser: z.number().min(0).max(SINIR.sure).describe('New pessimistic duration (working days)') })).min(1).max(20).describe('New three-point estimates for one or more tasks'),
           tur: turSema,
         }),
         annotations: OKU,
@@ -354,10 +354,10 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         description: 'Changes the estimate of a task, or marks it done with its actual duration, and recalculates. Nothing is saved: use the returned "proje" object in later calls. For "design took 7 days, update it".',
         inputSchema: z.object({
           ...kaynak,
-          kod: z.string().max(20),
-          iyimser: z.number().min(0).max(SINIR.sure).optional(),
-          olasi: z.number().min(0).max(SINIR.sure).optional(),
-          kotumser: z.number().min(0).max(SINIR.sure).optional(),
+          kod: z.string().max(20).describe('Code of the task to update'),
+          iyimser: z.number().min(0).max(SINIR.sure).optional().describe('New optimistic duration (working days)'),
+          olasi: z.number().min(0).max(SINIR.sure).optional().describe('New most likely duration (working days)'),
+          kotumser: z.number().min(0).max(SINIR.sure).optional().describe('New pessimistic duration (working days)'),
           gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Actual duration; if given, the task counts as done'),
         }),
         annotations: OKU,
