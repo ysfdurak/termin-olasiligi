@@ -23,3 +23,8 @@ svg { width: 100%; height: auto; display: block; margin-top: 8px; touch-action: 
 .imlec { stroke: #8895a3; }
 #riskli ol { margin: 4px 0 0; padding-left: 1.2rem; }
 #durum.hata { color: var(--k); }
+.secim { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.secim[hidden] { display: none; }
+.secim button { font: inherit; font-size: 12.5px; border-radius: 6px; padding: 4px 10px; cursor: pointer; border: 1px solid var(--color-border-primary, var(--c)); background: transparent; color: inherit; }
+.secim button[aria-pressed='true'] { border-color: var(--v); background: rgba(31, 90, 133, 0.12); font-weight: 600; }
+.secim button:disabled { opacity: 0.6; cursor: wait; }
