@@ -51,6 +51,7 @@ const S = {
     kopyalandi: 'Kopyalandı',
     hesapla: 'Yeniden hesapla',
     hesaplaniyor: 'Hesaplanıyor…',
+    yukleniyor: 'Yükleniyor…',
     yok: '—',
     // Sonuç
     hata_var: 'Hesap yapılamadı: önce işlerdeki hataları düzelt.',
@@ -325,6 +326,7 @@ const S = {
     kopyalandi: 'Copied',
     hesapla: 'Recalculate',
     hesaplaniyor: 'Calculating…',
+    yukleniyor: 'Loading…',
     yok: '—',
     hata_var: 'Cannot calculate: fix the errors in the tasks first.',
     islere_git: 'Go to tasks',

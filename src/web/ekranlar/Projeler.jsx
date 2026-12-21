@@ -9,6 +9,7 @@ import { hamSayi, tarih } from '../bicim.js';
 import { DOSYA_SINIRI, indir, xlsxOku, xlsxYaz } from '../xlsx.js';
 import { YEDEK_SINIRI, yedekMetni, yedektenOku } from '../depo.js';
 import { olay } from '../olcum.js';
+import { Giris } from '../kabuk.js';
 import { sablonSayfalari } from '../disaAktar.js';
 
 function Kart({ p, ornek, degisti, sil, sifirla, kopyala }) {
@@ -124,15 +125,7 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
 
   return (
     <>
-      <section className="giris">
-        <h1>{t('giris_baslik')}</h1>
-        <p className="giris-metin">{t('giris_metin')}</p>
-        <ol className="adimlar">
-          <li>{t('giris_adim1')}</li>
-          <li>{t('giris_adim2')}</li>
-          <li>{t('giris_adim3')}</li>
-        </ol>
-      </section>
+      <Giris t={t} />
 
       <h2 className="bolum">{t('ornekler')}</h2>
       <div className="kartlar">
