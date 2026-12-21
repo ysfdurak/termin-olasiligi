@@ -1172,9 +1172,5 @@
    ],
    "kontrol": "() => { const s = JSON.parse(localStorage.getItem('termin.v1') || '{}'); const p = (s.ornekDegisiklik || {})['ornek-yontem']; const r = (p && p.isler || []).map(x => x.sorumlu || ''); return r.includes('Sekme A') && r.includes('Sekme B') || ('kayıtta sorumlular: ' + (r.filter(Boolean).join(', ') || 'yok')) }"
   }
- ],
- "kayma": {
-  "lcp": 3500,
-  "gerekce": "İlk metin (p.giris-metin) tek React paketi (385 KB) çalışınca çiziliyor; yerel Node sunucusu sıkıştırmadan gönderiyor (canlıda Caddy sıkıştırıyor). Telefonda 2,7–3,2 sn. Düzeltme ilk ekranı HTML'e koymak (React kökü), ayrı iş."
- }
+ ]
 }

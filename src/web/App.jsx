@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ornekProjeler } from '../cekirdek/ornekler.ts';
 import { DilBaglam, cevirici, dilBul } from './i18n.js';
 import { ayniyiKoru, kaydet, kayitDinle, kayitVarMi, yukle } from './depo.js';
 import { ekran, olay, olcumYukle } from './olcum.js';
 import { Projeler } from './ekranlar/Projeler.jsx';
-import { ProjeEkrani } from './ekranlar/ProjeEkrani.jsx';
+import { UstCubuk } from './kabuk.js';
+// Proje ekranı (sonuç, işler, senaryo, ağ, eğri) açılış ekranında gerekmez: ayrı parça olarak gelir, açılış paketi küçülür
+// (telefonda yavaş ağda ilk metin ~0,8 sn erken çizilir). Açılıştan sonra boşta önceden istenir; tıklayınca beklenmez.
+const projeEkraniYukle = () => import('./ekranlar/ProjeEkrani.jsx');
+const ProjeEkrani = lazy(() => projeEkraniYukle().then((m) => ({ default: m.ProjeEkrani })));
 
 const SEKMELER = ['sonuc', 'isler', 'senaryo', 'nasil'];
 
@@ -36,6 +40,11 @@ export function App() {
     }
   }, [dil, t]);
   useEffect(() => olcumYukle(dil), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const yukle = () => setTimeout(() => projeEkraniYukle().catch(() => {}), 0);
+    if (document.readyState === 'complete') yukle();
+    else addEventListener('load', yukle, { once: true });
+  }, []);
   useEffect(() => {
     const f = () => setRota(rotaOku());
     addEventListener('hashchange', f);
@@ -95,36 +104,17 @@ export function App() {
 
   return (
     <DilBaglam.Provider value={{ dil, t, dilSec }}>
-      <header className="ust">
-        <div className="ic">
-          <a href="#/" className="marka">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="logo">
-              <path d="M3 20 C8 20 9 4 12 4 C15 4 16 20 21 20" />
-              <path d="M15.2 13 V20" className="p85" />
-            </svg>
-            {t('marka')}
-          </a>
-          <span className="slogan">{t('slogan')}</span>
-          <span className="bosluk" />
-          {/* Kullanıcının kendi projesinde (ve onun PDF'inde) "kurgusal" yazmasın */}
-          {!kayit.projeler.some((p) => p.id === proje?.id) && <span className="demo-etiket">{t('demo')}</span>}
-          <div className="dil" role="group" aria-label="Dil / Language">
-            {['tr', 'en'].map((d) => (
-              <button key={d} type="button" aria-pressed={dil === d} onClick={() => dilSec(d)}>
-                {d.toUpperCase()}
-              </button>
-            ))}
-          </div>
-          {/* Ortak geri bildirim düğmesi buraya girer (ilk çizimde yeri hazır, başlık kaymaz) */}
-          <span data-geri-bildirim-yer="" />
-        </div>
-      </header>
+      <UstCubuk t={t} dil={dil} dilSec={dilSec} demo={!kayit.projeler.some((p) => p.id === proje?.id)} />
       {!kayitAcik && <div className="serit uyari">{t('kayit_yok')}</div>}
       <main>
         {rota.ekran === 'projeler' && (
           <Projeler ornekler={ornekler} kendi={kayit.projeler} degisenOrnek={kayit.ornekDegisiklik} projeEkle={projeEkle} projeSil={projeSil} ornekSifirla={ornekSifirla} yeniKimlik={yeniKimlik} />
         )}
-        {rota.ekran === 'proje' && proje && <ProjeEkrani key={proje.id} proje={proje} sekme={rota.sekme} guncelle={projeGuncelle} />}
+        {rota.ekran === 'proje' && proje && (
+          <Suspense fallback={<div className="kart" aria-busy="true">{t('yukleniyor')}</div>}>
+            <ProjeEkrani key={proje.id} proje={proje} sekme={rota.sekme} guncelle={projeGuncelle} />
+          </Suspense>
+        )}
         {rota.ekran === 'proje' && !proje && (
           <div className="kart">
             <p>{t('bulunamadi')}</p>

@@ -38,7 +38,9 @@ code { font: 0.9em ui-monospace, SFMono-Regular, Consolas, monospace; background
 .ust .ic { max-width: 1120px; margin: 0 auto; padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
 /* Ortak geri bildirim düğmesinin yeri (geri-bildirim.js, olcum.js): düğme beklemeden simge olarak buraya girer, başlık kaymaz
    (ysfdurak.com/sablonlar/geri-bildirim; 20 Aralık 2026'daki geniş ekran min-height yamasının yerine) */
-[data-geri-bildirim-yer] { display: inline-flex; width: 40px; height: 40px; flex: none; }
+[data-geri-bildirim-yer], .gb-yer { display: inline-flex; width: 40px; height: 40px; flex: none; }
+/* Önceden çizilen açılış (vite.config.js → oncedenCiz): yalnız sayfanın dilindeki görünür (public/ilk-dil.js), proje adresinde hiç */
+html:not([lang='en']) [data-onceden='en'], html[lang='en'] [data-onceden='tr'], html[data-rota='proje'] [data-onceden] { display: none; }
 .marka { display: flex; align-items: center; gap: 0.5rem; color: #fff; text-decoration: none; font-size: 1.2rem; font-weight: 700; }
 .logo path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .logo .p85 { stroke: #f0a35e; }
