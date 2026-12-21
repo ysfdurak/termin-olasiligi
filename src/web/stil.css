@@ -36,8 +36,9 @@ code { font: 0.9em ui-monospace, SFMono-Regular, Consolas, monospace; background
 /* Üst şerit */
 .ust { background: var(--murekkep); color: #fff; }
 .ust .ic { max-width: 1120px; margin: 0 auto; padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
-/* Geri bildirim düğmesi (34 px, yerel ve kurum kurulumunda) başlığa betikten sonra girer: geniş ekranda başlık baştan o boyda, sayfa aşağı kaymaz (kayma ölçümü, 20 Aralık 2026) */
-@media (min-width: 641px) { .ust .ic { box-sizing: border-box; min-height: calc(34px + 1.5rem); } }
+/* Ortak geri bildirim düğmesinin yeri (geri-bildirim.js, olcum.js): düğme beklemeden simge olarak buraya girer, başlık kaymaz
+   (ysfdurak.com/sablonlar/geri-bildirim; 20 Aralık 2026'daki geniş ekran min-height yamasının yerine) */
+[data-geri-bildirim-yer] { display: inline-flex; width: 40px; height: 40px; flex: none; }
 .marka { display: flex; align-items: center; gap: 0.5rem; color: #fff; text-decoration: none; font-size: 1.2rem; font-weight: 700; }
 .logo path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
 .logo .p85 { stroke: #f0a35e; }
@@ -275,7 +276,7 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
 }
 
 @media print {
-  .ust .dil, .sekmeler, .iz, .alt-bilgi, .disa .arac-cubugu, .proje-ayar select, .proje-ayar label:has(select), #olcum-dugme, .dugme, .disa > h2, .geri-al { display: none !important; }
+  .ust .dil, .sekmeler, .iz, .alt-bilgi, .disa .arac-cubugu, .proje-ayar select, .proje-ayar label:has(select), #olcum-dugme, [data-geri-bildirim-yer], .dugme, .disa > h2, .geri-al { display: none !important; }
   .tablo tr.yalniz-baski { display: table-row; }
   body { background: #fff; }
   .kart { box-shadow: none; break-inside: avoid; }

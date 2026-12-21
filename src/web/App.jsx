@@ -115,6 +115,8 @@ export function App() {
               </button>
             ))}
           </div>
+          {/* Ortak geri bildirim düğmesi buraya girer (ilk çizimde yeri hazır, başlık kaymaz) */}
+          <span data-geri-bildirim-yer="" />
         </div>
       </header>
       {!kayitAcik && <div className="serit uyari">{t('kayit_yok')}</div>}
