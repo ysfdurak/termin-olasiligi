@@ -1,6 +1,6 @@
 {
   "name": "termin-olasiligi",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "type": "module",
   "description": "Termin Olasılığı: Monte Carlo ile olasılıklı proje bitiş tarihi (web + MCP)",
@@ -15,13 +15,13 @@
     "mcp:stdio": "node server/stdio.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
-    "@modelcontextprotocol/node": "^2.1.2",
-    "@modelcontextprotocol/server": "^2.5.0",
+    "@modelcontextprotocol/ext-apps": "^2.2.0",
+    "@modelcontextprotocol/node": "^2.1.3",
+    "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
     "@vitejs/plugin-react": "^6.3.1",
     "fflate": "^0.8.4",

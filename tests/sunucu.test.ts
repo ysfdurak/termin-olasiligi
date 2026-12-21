@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { uygulama } from '../server/uygulama.ts';
@@ -93,6 +94,31 @@ test('MCP araçları: liste, örnek, bitiş olasılığı (kapsam sayıları), M
   await c.close();
 });
 
+test('MCP App giriş noktası (ext-apps 2.2): eğri sohbetsiz açılabilir; {} ile hesap değil örnek proje seçimi', async () => {
+  const c = await istemci();
+  const t: any = (await c.listTools()).tools.find((x) => x.name === 'bitis_olasiligi');
+  // Host bu aracı kendi arayüzünden {} ile çağırır: zorunlu parametre olmamalı, araç yalnız okumalı
+  assert.deepEqual(t._meta.ui.entrypoints, [{ type: 'global' }, { type: 'thread' }]);
+  assert.equal(t._meta.ui.resourceUri, 'ui://termin/egri.html');
+  assert.deepEqual(t.inputSchema.required ?? [], []);
+  assert.equal(t.annotations.readOnlyHint, true);
+  // Kullanımdan kalkan appCapabilities.availableDisplayModes görünümün kaynağında yok (derlenmiş sayfada kütüphanenin şeması geçer)
+  assert.doesNotMatch(readFileSync('src/mcp-app/egri.js', 'utf8'), /availableDisplayModes/);
+
+  const r: any = await c.callTool({ name: 'bitis_olasiligi', arguments: {} });
+  assert.notEqual(r.isError, true);
+  assert.deepEqual(r.structuredContent.secim.map((p: any) => p.id), ['ornek-yontem', 'ornek-iade', 'ornek-panel']);
+  assert.equal(r.structuredContent.p85, undefined, 'kaynak verilmeden olasılık dönmez');
+  assert.match(r.content[0].text, /^Proje verilmedi\. .*ornek-yontem/);
+  const en: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { dil: 'en' } });
+  assert.match(en.content[0].text, /^No project given\. /);
+  assert.ok(en.structuredContent.secim.every((p: any) => !/[çğışöüÇĞİŞÖÜ]/.test(p.ad)), 'İngilizce örnek adları');
+  // Görünüm seçilen örnekle aracı yeniden çağırır
+  const s: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { ornek: r.structuredContent.secim[0].id } });
+  assert.ok(s.structuredContent.p85);
+  await c.close();
+});
+
 test('MCP: eskimiş veri tarihi uyarılır (bitis_olasiligi ve en_riskli_isler)', async () => {
   const c = await istemci();
   const is = (kod: string) => ({ kod, ad: kod, iyimser: 2, olasi: 3, kotumser: 5 });
@@ -125,8 +151,10 @@ test('MCP: proje_yukle (CSV) → senaryo → güncelle; hatalar kullanıcıya a�
   const e1: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { proje: dongu } });
   assert.equal(e1.isError, true);
   assert.match(e1.content[0].text, /döngü/);
-  const e2: any = await c.callTool({ name: 'bitis_olasiligi', arguments: {} });
+  // Kaynaksız çağrı hesap yapmaz: bitis_olasiligi seçim listesi döndürür (giriş noktası testi aşağıda), öbür araçlar hata
+  const e2: any = await c.callTool({ name: 'en_riskli_isler', arguments: {} });
   assert.equal(e2.isError, true);
+  assert.match(e2.content[0].text, /"ornek" ya da "proje" gerekli/);
   const e3: any = await c.callTool({ name: 'senaryo_dene', arguments: { ornek: 'ornek-panel', degisiklikler: [{ kod: 'A', iyimser: 1, olasi: 2, kotumser: 3 }] } });
   assert.match(e3.content[0].text, /bitmiş/);
   const e4: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { ornek: 'ornek-yontem', tur: 10_000_000 } });

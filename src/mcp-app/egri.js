@@ -2,6 +2,8 @@
 // Akış: Claude bitis_olasiligi aracını çağırır → host bu sayfayı iframe'de açar → sonuç (structuredContent)
 // ontoolresult ile gelir → eğri çizilir. Sayfa sunucuya doğrudan istek atmaz.
 // Güvenlik: proje ve iş adları kullanıcı girdisidir; DOM'a yalnızca textContent ile yazılır (innerHTML yok).
+// Sohbetsiz açılış (ext-apps 2.2 entrypoints): host aracı `{}` ile çağırır, sonuç örnek proje listesidir (`secim`).
+// Kullanıcı birini seçer; seçim host'ta saklanır (ui/set-view-state) ve bir dahaki açılışta eğri doğrudan o örnekle gelir.
 import { App, PostMessageTransport, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextprotocol/ext-apps';
 
 const app = new App({ name: 'Termin Olasılığı · Eğri', version: '1.0.0' }, {});
@@ -93,6 +95,55 @@ function ciz(d) {
   $('durum').className = 'kucuk soluk';
 }
 
+/** Araç kaynak verilmeden çağrıldı: örnek proje düğmeleri. Host'ta saklanan seçim varsa doğrudan onu hesaplat. */
+function secimGoster(d) {
+  const dil = d.dil || 'tr';
+  document.documentElement.lang = dil;
+  const kayitli = app.getHostContext()?.viewState;
+  const nav = $('secim');
+  const dugmeler = d.secim.map((p) => {
+    const b = el('button', { type: 'button', 'aria-pressed': 'false', text: p.ad });
+    b.addEventListener('click', () => ornekAc(p.id, dil, dugmeler, b, true));
+    return b;
+  });
+  nav.replaceChildren(el('span', { class: 'kucuk soluk', text: dil === 'en' ? 'Sample project:' : 'Örnek proje:' }), ...dugmeler);
+  nav.hidden = false;
+  const i = kayitli?.surum === 1 ? d.secim.findIndex((p) => p.id === kayitli.ornek) : -1;
+  if (i >= 0) return ornekAc(d.secim[i].id, dil, dugmeler, dugmeler[i], false);
+  $('durum').textContent = dil === 'en' ? 'Choose a sample project to see its finish date probability.' : 'Bitiş olasılığını görmek için bir örnek proje seçin.';
+  $('durum').className = 'kucuk soluk';
+}
+
+async function ornekAc(ornek, dil, dugmeler, secilen, sakla) {
+  for (const b of dugmeler) {
+    b.setAttribute('aria-pressed', String(b === secilen));
+    b.disabled = true;
+  }
+  $('durum').textContent = dil === 'en' ? 'Calculating…' : 'Hesaplanıyor…';
+  $('durum').className = 'kucuk soluk';
+  try {
+    const r = await app.callServerTool({ name: 'bitis_olasiligi', arguments: { ornek, dil } });
+    if (r.isError) return hata(r.content?.[0]?.text || 'Hesap yapılamadı.');
+    ciz(r.structuredContent);
+    if (sakla) durumSakla({ surum: 1, ornek });
+  } catch (e) {
+    hata((dil === 'en' ? 'Connection error: ' : 'Bağlantı hatası: ') + (e?.message || e));
+  } finally {
+    for (const b of dugmeler) b.disabled = false;
+  }
+}
+
+/** Ekran durumunu host'ta sakla (ext-apps 2.2). Host desteklemiyorsa ya da salt okunursa (paylaşılan sohbet) sessizce geçer. */
+async function durumSakla(durum) {
+  const yetenek = app.getHostCapabilities()?.viewState;
+  if (!yetenek || yetenek.readOnly) return;
+  try {
+    await app.setViewState(durum);
+  } catch (e) {
+    console.warn('Görünüm durumu saklanamadı:', e?.message || e);
+  }
+}
+
 function hata(m) {
   $('durum').textContent = m;
   $('durum').className = 'kucuk hata';
@@ -106,6 +157,7 @@ function host(ctx) {
 // Dinleyiciler bağlanmadan önce kurulmalı; aksi halde ilk sonuç kaçabilir.
 app.ontoolresult = (r) => {
   if (r.isError) return hata(r.content?.[0]?.text || 'Hesap yapılamadı.');
+  if (r.structuredContent?.secim) return secimGoster(r.structuredContent);
   if (r.structuredContent) ciz(r.structuredContent);
 };
 app.onhostcontextchanged = host;

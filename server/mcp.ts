@@ -207,7 +207,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
 
   function sunucuKur() {
     const s = new McpServer(
-      { name: 'termin-olasiligi', version: '0.3.3' },
+      { name: 'termin-olasiligi', version: '0.3.4' },
       {
         instructions:
           'Termin gives the finish date of a project as a probability, using Monte Carlo simulation. Durations are working days (weekends excluded). ' +
@@ -280,10 +280,24 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
           'Gives the P50/P85/P95 finish dates, the probability of meeting the planned date and, optionally, of finishing by a given date. In clients that support it, shows the probability curve as an interactive chart. For questions like "when will it finish?" or "will we make 30 March?".',
         inputSchema: z.object({ ...kaynak, tarih: tarihSema.optional().describe('Date to check the probability of finishing by'), tur: turSema }),
         annotations: OKU,
-        _meta: { ui: { resourceUri: URI } },
+        // ext-apps 2.2 entrypoints: kullanıcı eğriyi sohbet açmadan host'un kendi menüsünden (global) ya da bir sohbetin
+        // içinden (thread) açabilir. Host aracı `{}` ile çağırır: o zaman hesap yok, örnek proje seçimi döner.
+        _meta: { ui: { resourceUri: URI, entrypoints: [{ type: 'global' }, { type: 'thread' }] } },
       },
       sar('bitis_olasiligi', async (a: Kaynak & { tarih?: string; tur?: number }) => {
         const dil = a.dil || 'tr';
+        if (!a.ornek && !a.proje) {
+          // Sunucu proje saklamaz: kaynak verilmeden yalnız seçim listesi döner (olasılık uydurulmaz). Görünüm düğmeleri
+          // gösterir; model metni görüp "ornek" ya da "proje" ile yeniden çağırır.
+          const secim = ornekProjeler(bugun(), dil).map((p) => ({ id: p.id, ad: p.ad }));
+          const liste = secim.map((p) => `${p.id} (${p.ad})`).join(', ');
+          return {
+            structuredContent: { dil, secim },
+            content: [{ type: 'text' as const, text: dil === 'en'
+              ? `No project given. Pass a sample ID (ornek) or your own project (proje). Samples: ${liste}.`
+              : `Proje verilmedi. Hazır örneklerden birini ("ornek") ya da kendi projenizi ("proje") verin. Örnekler: ${liste}.` }],
+          };
+        }
         const p = projeAl(a);
         const s = await hesapla(p, dil, a.tur, a.tarih);
         const o = ozet(p, s, dil);
