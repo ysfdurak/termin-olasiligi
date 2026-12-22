@@ -352,3 +352,15 @@ test('Ö-024 kötümser tamponu: aşım payı hedefi, büzülme, yalnız genişl
   assert.equal(d.find((x) => x.kod === 'B')!.kotumser, Math.round(5 * o.genel!.tampon * 10) / 10);
   assert.equal(tamponOnerisi({ isler: [is('A', 0, 'X', 'bekliyor')] } as any).genel, null);
 });
+
+test('dar aralık uyarısı: gerçek işlerde görülen oynamanın çok altındaki kötümser tahminler söylenir', () => {
+  const isler = (kat: number, n = 6) => Array.from({ length: n }, (_, i) => ({ kod: `I${i}`, ad: `İş ${i}`, iyimser: 8, olasi: 10, kotumser: 10 * kat, onculler: i ? [`I${i - 1}`] : [] }));
+  const kodlar = (l: ReturnType<typeof isler> | object[]) => dogrula({ id: 'p', ad: 'p', baslangic: '2027-01-04', isler: l as never }).map((x) => x.kod);
+  assert.ok(kodlar(isler(1.2)).includes('dar_aralik'));
+  assert.ok(!kodlar(isler(2)).includes('dar_aralik'));
+  assert.ok(!kodlar(isler(1.2, 4)).includes('dar_aralik'), 'az işte susar');
+  // Biten işler dar aralığın gerçekten tuttuğunu gösteriyorsa uyarmaz
+  const biten = Array.from({ length: 10 }, (_, i) => ({ kod: `B${i}`, ad: 'b', iyimser: 8, olasi: 10, kotumser: 12, onculler: [], durum: 'bitti', gerceklesen: 11 }));
+  assert.ok(!kodlar([...biten, ...isler(1.2)]).includes('dar_aralik'));
+  assert.ok(kodlar([...biten.map((x) => ({ ...x, gerceklesen: 15 })), ...isler(1.2)]).includes('dar_aralik'));
+});
