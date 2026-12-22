@@ -496,6 +496,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2026-12-22 | – | Bugünün tarihi ortak çatıdan gelir (Türkiye günü). |
 | 2026-12-22 | – | CSV okuma ve yazma ortak pakette (`src/cekirdek/ice-aktarma.mjs`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Düzelen: başlığın üstünde virgüllü rapor adı olan dosyada sütunlar bulunamıyordu; "=" ile başlayan iş adı dışa aktarılıp geri alınınca başına ' ekleniyordu. "1.500" eskisi gibi uyarıyla 1,5 okunur. |
 | 2026-12-19 | 0.3.1 | Kullanıcı kararı: MCP'de aynı anda en çok 1 ağır hesap (bitiş olasılığı, en riskli işler, senaryo, tahmin güncelleme); hesap sürerken gelen ikinci ağır istek 429 "meşgul" ve `Retry-After: 2` alır. Bunun için simülasyon adımlı oldu (`simuleEtAdim`, `senaryoDeneAdim`: ~50.000 iş-turunda bir olay döngüsüne döner; rastgele sayı sırası aynı, sonuç birebir aynı); hesap sürerken sayfa ve `/healthz` beklemez. Tur × iş bütçesi 1.000.000 kaldı. `tests/kararlar-19.test.ts` |
 | 2026-12-17 | 0.3.0 | 19. tarama: geçmişte başlayan projede veri tarihi istenir; süresi yazılmamış biten iş hatadır; biten iş veri tarihinden sonraya taşınmaz; iş silinince zincir korunur ve geri alınır; yinelenen kod öncülleri bozmaz; iki sekme birbirini ezmez; kendi Excel çıktısı ve Windows-1254 CSV okunur; Excel'e "Varsayımlar" sayfası; boş risk hesaba girmez; sabit tohum; telefonda iş kartları; ekran testleri ve haftalık hoyrat testi |

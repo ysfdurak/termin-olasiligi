@@ -2,6 +2,8 @@
 // Tarihler YYYY-MM-DD metnidir ve UTC gece yarısı olarak işlenir; saat dilimi kayması olmaz.
 // Tatil listesi isteğe bağlıdır: verilmezse yalnız hafta sonu atlanır (V1 davranışı).
 
+import { trGunu } from './ortak-zaman.mjs';
+
 const GUN = 86400000;
 
 /** Tatil günleri: dizi ya da küme. Biçimi `dogrula` denetler; burada geçersiz öğe yalnızca eşleşmez. */
@@ -94,5 +96,5 @@ export function sabitResmiTatiller(yil: number): string[] {
 
 /** Bugünün tarihi (Türkiye saati), YYYY-MM-DD. */
 export function bugun(): string {
-  return new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 10);
+  return trGunu();
 }
