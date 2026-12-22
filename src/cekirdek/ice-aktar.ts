@@ -24,8 +24,8 @@ const ESLER: Record<Alan, string[]> = {
   kategori: ['kategori', 'is_turu', 'tur', 'ekip', 'category', 'type', 'team'],
   durum: ['durum', 'status', 'state'],
   gerceklesen: ['gerceklesen_gun', 'gerceklesen', 'gercek_sure', 'gercek', 'actual', 'actual_days'],
-  basladi: ['baslangic', 'baslama', 'baslangic_tarihi', 'start', 'start_date'],
-  bitti: ['tamamlanma', 'bitis', 'bitis_tarihi', 'tamamlanma_tarihi', 'finish', 'finish_date', 'completed', 'done_date'],
+  basladi: ['baslangic', 'baslama', 'baslangic_tarihi', 'start', 'start_date', 'started'],
+  bitti: ['tamamlanma', 'bitis', 'bitis_tarihi', 'tamamlanma_tarihi', 'finish', 'finish_date', 'finished', 'completed', 'done_date'],
 };
 
 /** Başlık metnini karşılaştırılabilir biçime getirir: "İyimser (gün)" → "iyimser_gun". */
@@ -97,14 +97,32 @@ export function sayiOku(v: unknown): number | undefined {
   return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
 }
 
-/** "2026-03-12", "12.03.2026", "12/03/2026" → "2026-03-12". */
-export function tarihOku(v: unknown): string | undefined {
+/** Dosyanın gün-ay sırası: 12'den büyük parça gündür. "1/25/2024" okunamayıp altındaki "1/2/2024" 1 Şubat sayılmasın (ABD dosyaları). */
+export function ayBasta(degerler: unknown[]): boolean {
+  let gun = 0;
+  let ay = 0;
+  for (const v of degerler) {
+    const m = typeof v === 'string' && v.trim().match(/^(\d{1,2})\/(\d{1,2})\/\d{2,4}/);
+    if (!m) continue;
+    if (+m[1] > 12) gun++;
+    else if (+m[2] > 12) ay++;
+  }
+  return ay > gun;
+}
+
+/** "2026-03-12", "12.03.2026", "12/03/2026" → "2026-03-12"; us: "03/12/2026" ve "3/12/26" (ay başta). */
+export function tarihOku(v: unknown, us = false): string | undefined {
   if (v === null || v === undefined) return undefined;
   // Excel tarih seri numarası (1900 sistemi): 46000 → 2025-12-09
   if (typeof v === 'number') return v > 20000 && v < 80000 ? new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10) : undefined;
   const s = String(v).trim();
   let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m) return tarihGecerli(`${m[1]}-${m[2]}-${m[3]}`) ? `${m[1]}-${m[2]}-${m[3]}` : undefined;
+  m = us ? s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})\b/) : null;
+  if (m) {
+    const t = `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+    return tarihGecerli(t) ? t : undefined;
+  }
   m = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})/);
   if (m) {
     const t = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
@@ -152,6 +170,7 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   const atlanan = { bos: 0, iptal: 0 };
   let tarihtenHesaplanan = 0;
   let belirsizSayi: string | undefined;
+  const us = ayBasta(satirlar.flatMap((s) => [e.basladi && s[e.basladi], e.bitti && s[e.bitti]]));
   satirlar.forEach((s, i) => {
     const al = (a: Alan) => (e[a] ? s[e[a] as string] : undefined);
     const ad = kirp(al('ad'), SINIR.adUzunluk);
@@ -183,8 +202,8 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
     if (durum) is.durum = durum;
     let g = sayiOku(al('gerceklesen'));
     if (durum === 'bitti' && g === undefined) {
-      const b1 = tarihOku(al('basladi'));
-      const b2 = tarihOku(al('bitti'));
+      const b1 = tarihOku(al('basladi'), us);
+      const b2 = tarihOku(al('bitti'), us);
       if (b1 && b2 && b2 >= b1) {
         g = isGunuSay(b1, b2);
         tarihtenHesaplanan++;
@@ -249,7 +268,8 @@ export function projedenSatirlar(p: Proje, dil: 'tr' | 'en' = 'tr'): (string | n
   ]);
 }
 
-/** Excel'de doğrudan açılan CSV; formül koruması pakette, geri okurken kalkar. */
-export function csvYaz(basliklar: string[], satirlar: (string | number)[][]): string {
-  return tabloYaz([basliklar, ...satirlar]);
+/** Excel'de doğrudan açılan CSV; formül koruması pakette, geri okurken kalkar. Türkçe Excel ; ve ondalık virgül,
+ * İngilizce Excel , ve ondalık nokta bekler (yanlış ayraçta dosya tek sütunda açılır). */
+export function csvYaz(basliklar: string[], satirlar: (string | number)[][], dil: 'tr' | 'en' = 'tr'): string {
+  return tabloYaz([basliklar, ...satirlar], { dil, ayrac: dil === 'en' ? ',' : ';' });
 }

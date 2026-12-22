@@ -133,7 +133,7 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
   function csv() {
     olay("disa_aktar");
     indir(
-      new Blob([csvYaz(sablonBasliklari(dil), projedenSatirlar(proje, dil))], {
+      new Blob([csvYaz(sablonBasliklari(dil), projedenSatirlar(proje, dil), dil)], {
         type: "text/csv;charset=utf-8",
       }),
       dosyaAdi(proje.ad) + ".csv",
