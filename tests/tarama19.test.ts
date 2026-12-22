@@ -113,7 +113,7 @@ test('P24: İngilizce çıktı İngilizce başlık ve durum taşır, geri okunun
   assert.deepEqual([...new Set(satirlar.map((r) => r[8]))].sort(), ['', 'Done', 'In progress']);
   assert.doesNotMatch(sablonBasliklari('en').join(), /gun|is_|oncul/);
   for (const dil of ['tr', 'en'] as const) {
-    const r = satirlardanProje(csvOku(csvYaz(sablonBasliklari(dil), projedenSatirlar(p, dil))), { id: p.id, ad: p.ad, baslangic: p.baslangic });
+    const r = satirlardanProje(csvOku(csvYaz(sablonBasliklari(dil), projedenSatirlar(p, dil), dil)), { id: p.id, ad: p.ad, baslangic: p.baslangic });
     assert.deepEqual(r.eksik, []);
     assert.deepEqual(r.proje.isler.map((x) => ({ ...x, durum: x.durum === 'bekliyor' ? undefined : x.durum })), p.isler.map((x) => ({ ...x, durum: x.durum })));
   }
@@ -240,4 +240,12 @@ test('N9: "Onay = 3" yedeği okunur, olay öznitelikli etiket reddedilir; deği�
   assert.equal(s.projeler[0], a);
   assert.equal(s.projeler[1].ad, 'yeni');
   assert.ok(kodlar(proje([is('A', [2, 3, 5]), is('B', [2, 3, 5], ['A'], { durum: 'devam' })], { durumTarihi: '2026-12-17' })).includes('devam_ters'));
+});
+
+test('ABD dosyası: ay/gün/yıl sırası dosya için bir kez belirlenir; İngilizce CSV virgül ayraçlı', () => {
+  const s = (b: string, t: string) => ({ task_id: 'A', task_name: 'Install', optimistic: '1', most_likely: '2', pessimistic: '3', status: 'Done', started: b, finished: t });
+  const r = satirlardanProje([s('1/22/2024', '1/26/2024'), { ...s('2/5/24', '2/6/24'), task_id: 'B' }], { id: 'x', ad: 'x', baslangic: '2024-01-01' });
+  assert.deepEqual(r.proje.isler.map((i) => i.gerceklesen), [5, 2]);
+  const en = csvYaz(['task', 'days'], [['a;b', 2.5], ['c,d', 1]], 'en');
+  assert.equal(en, '\ufefftask,days\r\na;b,2.5\r\n"c,d",1\r\n');
 });
