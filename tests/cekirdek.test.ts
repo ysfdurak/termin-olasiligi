@@ -190,10 +190,10 @@ test('İçe aktarma güven sınırı: kontrol karakteri, uzunluk, satır sınır
 });
 
 test('CSV dışa aktarma: formül enjeksiyonu önlenir, sayılar korunur', () => {
-  const t = csvYaz(['a', 'b'], [['=HYPERLINK("x")', -5], ['+1', 2.5], ['@x', '-3']]);
+  const t = csvYaz(['a', 'b'], [['=HYPERLINK("x")', -5], ['+A1', 2.5], ['@x', '-3']]);
   assert.ok(t.includes(`"'=HYPERLINK(""x"")"`));
   assert.ok(t.includes(';-5'));
-  assert.ok(t.includes("'+1;2,5"));
+  assert.ok(t.includes("'+A1;2,5"));
   assert.ok(t.includes("'@x;-3"));
 });
 

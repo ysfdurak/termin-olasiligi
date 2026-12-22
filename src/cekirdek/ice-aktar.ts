@@ -1,7 +1,9 @@
 // İçe aktarma: Excel/CSV satırlarından proje. Başlıklar esnek eşlenir (Türkçe, İngilizce, Pusula dışa aktarması).
+// Kodlama, ayraç, tırnak, başlık satırı ve formül koruması ortak paketten gelir (ice-aktarma.mjs, kaynağı ysfdurak.com/sablonlar).
 // Bu bir güven sınırıdır: her değer tür, uzunluk ve aralık denetiminden geçer; hatalı satır projeyi bozmaz,
 // doğrulama bulgusu olarak görünür.
 import { SINIR, tarihGecerli } from './ag.ts';
+import { baslikAnahtari, csvYaz as tabloYaz, IceAktarmaHatasi, metinCoz as paketMetinCoz, tabloOku } from './ice-aktarma.mjs';
 import { isGunuSay } from './takvim.ts';
 import type { Durum, Is, Proje } from './tipler.ts';
 
@@ -27,21 +29,7 @@ const ESLER: Record<Alan, string[]> = {
 };
 
 /** Başlık metnini karşılaştırılabilir biçime getirir: "İyimser (gün)" → "iyimser_gun". */
-export function basligiSadelestir(b: string): string {
-  return String(b ?? '')
-    .replace(/[İI]/g, 'i')
-    .replace(/ı/g, 'i')
-    .toLocaleLowerCase('tr')
-    .replace(/[ğ]/g, 'g')
-    .replace(/[ü]/g, 'u')
-    .replace(/[ş]/g, 's')
-    .replace(/[ö]/g, 'o')
-    .replace(/[ç]/g, 'c')
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-}
+export const basligiSadelestir = (b: string): string => baslikAnahtari(b);
 
 /** Dosya hatası: metin Türkçedir (MCP olduğu gibi gösterir), `kod` arayüzün kendi dilinde yazması içindir. */
 export class DosyaHatasi extends Error {
@@ -54,23 +42,26 @@ export class DosyaHatasi extends Error {
   }
 }
 
-/**
- * Metin dosyasının baytları → metin. Türkçe Excel "CSV (virgülle ayrılmış)" kaydını Windows-1254 ile yazar;
- * hep UTF-8 okunursa "İyimser" bozulur ve sütun bulunamaz. Geçerli UTF-8 değilse Windows-1254 denenir.
- */
+const PAKET_HATASI: Record<string, [string, string]> = {
+  xls: ['eski_xls', 'Eski .xls biçimi okunamaz; .xlsx ya da CSV olarak kaydedin.'],
+  'bayt-siniri': ['buyuk', 'Dosya çok büyük (en çok 2 MB).'],
+  'satir-siniri': ['cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir.`],
+};
+/** Paketin hatasını bu projenin iletisine çevirir. */
+function cevir(e: unknown): never {
+  if (!(e instanceof IceAktarmaHatasi)) throw e;
+  const [kod, metin] = PAKET_HATASI[e.kod] ?? ['metin_degil', 'Dosya metin dosyası değil. CSV ya da .xlsx seçin.'];
+  throw new DosyaHatasi(kod, metin, kod === 'buyuk' ? '2' : kod === 'cok_satir' ? String(SATIR_SINIRI) : '');
+}
+
+/** Metin dosyasının baytları → metin (UTF-8, UTF-16, olmazsa Türkçe Excel'in Windows-1254'ü). Boş dosya boş metindir. */
 export function metinCoz(bayt: Uint8Array): string {
-  let s: string;
-  if (bayt[0] === 0xff && bayt[1] === 0xfe) s = new TextDecoder('utf-16le').decode(bayt);
-  else if (bayt[0] === 0xfe && bayt[1] === 0xff) s = new TextDecoder('utf-16be').decode(bayt);
-  else {
-    try {
-      s = new TextDecoder('utf-8', { fatal: true }).decode(bayt);
-    } catch {
-      s = new TextDecoder('windows-1254').decode(bayt);
-    }
+  try {
+    return paketMetinCoz(bayt).metin;
+  } catch (e) {
+    if (e instanceof IceAktarmaHatasi && e.kod === 'bos') return '';
+    return cevir(e);
   }
-  if (s.includes('\u0000')) throw new DosyaHatasi('metin_degil', 'Dosya metin dosyası değil. CSV ya da .xlsx seçin.');
-  return s;
 }
 
 /** Bu başlıklarla proje kurulabilmesi için eksik kalan zorunlu alanlar. */
@@ -230,46 +221,18 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   return { proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod, ...(belirsizSayi ? { belirsizSayi } : {}) };
 }
 
-/** CSV/TSV metnini satır nesnelerine çevirir. Ayırıcı (; , sekme) ilk satırdan bulunur. */
+/**
+ * CSV/TSV metnini satır nesnelerine çevirir. Başlık ilk satırda olmak zorunda değil (üstteki rapor adı atlanır).
+ * "Örnek …" adlı iş atlanmaz: "Örnek üretimi" gerçek bir iş olabilir. Uzun hücre atılmaz, satirlardanProje sınıra kısaltır.
+ */
 export function csvOku(metin: string): Record<string, string>[] {
-  if (metin.length > METIN_SINIRI) throw new DosyaHatasi('buyuk', 'Dosya çok büyük (en çok 2 MB).', '2');
-  const t = metin.replace(/^﻿/, '');
-  const ilk = t.split(/\r?\n/, 1)[0] || '';
-  const ayirici = [';', '\t', ','].map((a) => ({ a, n: ilk.split(a).length })).sort((x, y) => y.n - x.n)[0].a;
-  const satirlar: string[][] = [];
-  let alan = '';
-  let satir: string[] = [];
-  let tirnak = false;
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (tirnak) {
-      if (c === '"') {
-        if (t[i + 1] === '"') {
-          alan += '"';
-          i++;
-        } else tirnak = false;
-      } else alan += c;
-    } else if (c === '"' && alan === '') tirnak = true;
-    else if (c === ayirici) {
-      satir.push(alan);
-      alan = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && t[i + 1] === '\n') i++;
-      satir.push(alan);
-      satirlar.push(satir);
-      satir = [];
-      alan = '';
-      if (satirlar.length > SATIR_SINIRI + 1) throw new DosyaHatasi('cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir.`, String(SATIR_SINIRI));
-    } else alan += c;
+  if (!metin.trim()) return [];
+  try {
+    const t = tabloOku(metin, { alanlar: ESLER, enCokBayt: METIN_SINIRI, enCokSatir: SATIR_SINIRI, ornekDenetimi: false, enUzunHucre: Infinity });
+    return t.satirlar.map((s) => Object.fromEntries(t.basliklar.map((b, i) => [b, s.hucreler[i]])));
+  } catch (e) {
+    return cevir(e);
   }
-  if (alan !== '' || satir.length) {
-    satir.push(alan);
-    satirlar.push(satir);
-  }
-  const dolu = satirlar.filter((s) => s.some((x) => x.trim() !== ''));
-  if (!dolu.length) return [];
-  const bas = dolu[0].map((b, i) => b.trim() || `Sütun ${i + 1}`);
-  return dolu.slice(1).map((s) => Object.fromEntries(bas.map((b, i) => [b, s[i] ?? ''])));
 }
 
 /** Projeyi kapsam dokümanındaki şablon sütunlarıyla satırlara çevirir (dışa aktarma ve şablon). */
@@ -305,16 +268,8 @@ export function projedenSatirlar(p: Proje, dil: 'tr' | 'en' = 'tr'): (string | n
   ]);
 }
 
-/** CSV hücresi: formül enjeksiyonuna karşı =, +, -, @, sekme ile başlayan METİN başına ' eklenir; sayılar olduğu gibi kalır. */
-export function csvHucre(v: string | number, dil: 'tr' | 'en' = 'tr'): string {
-  const en = dil === 'en';
-  if (typeof v === 'number') return Number.isFinite(v) ? (en ? String(v) : String(v).replace('.', ',')) : '';
-  let s = String(v);
-  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;
-  return /["\n\r]/.test(s) || s.includes(en ? ',' : ';') ? '"' + s.replace(/"/g, '""') + '"' : s;
-}
-
-/** Türkçe Excel ; ve ondalık virgül, İngilizce Excel , ve ondalık nokta bekler (yanlış ayraçta dosya tek sütunda açılır). */
+/** Excel'de doğrudan açılan CSV; formül koruması pakette, geri okurken kalkar. Türkçe Excel ; ve ondalık virgül,
+ * İngilizce Excel , ve ondalık nokta bekler (yanlış ayraçta dosya tek sütunda açılır). */
 export function csvYaz(basliklar: string[], satirlar: (string | number)[][], dil: 'tr' | 'en' = 'tr'): string {
-  return '﻿' + [basliklar, ...satirlar].map((r) => r.map((v) => csvHucre(v, dil)).join(dil === 'en' ? ',' : ';')).join('\r\n') + '\r\n';
+  return tabloYaz([basliklar, ...satirlar], { dil, ayrac: dil === 'en' ? ',' : ';' });
 }
