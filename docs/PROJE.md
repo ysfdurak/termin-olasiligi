@@ -522,3 +522,21 @@ yerine, **aşılma payını** hedef bir sınırda tutan çarpanı bulmak.
 - Kod: `src/cekirdek/sapma.ts` (`tamponOnerisi`, `kalibrasyonDegisiklikleri`); test: `tests/cekirdek.test.ts`
   "Ö-024", `tests/e2e/gezinti.py` (Panel örneğinde kutu görünür).
 
+
+### 4.9 Olasılıklar gerçek işlerde tutuyor mu? (22 Aralık 2026)
+
+Matematik testleri "bu tahminlerle doğru hesaplıyor mu" sorusunu cevaplar; "söylediği %85 gerçekten %85 mi" sorusunu cevaplamaz. Bunu bizim üretmediğimiz veriyle sınadık: **SiP** (bir yazılım şirketinin 10 yıllık iş kaydı; Jones ve Cullum, 2019, github.com/Derek-Jones/SiP_dataset). 3.867 bitmiş işin tahmini ve gerçekleşeni var. Art arda gelen 15'er işten 221 "proje" kuruldu, öncesindeki 40 iş kalibrasyon için verildi.
+
+Gerçekleşen / tahmin: ortanca 1,00; on işten birinde 2,25 katın üstünde.
+
+| Kötümser tahmin nasıl girildi | "%50" dediğimiz tuttu | "%85" tuttu | "%95" tuttu |
+|---|---|---|---|
+| ±%20 (alışkanlıkla girilen) | %51 | **%57** | %59 |
+| ±%20 + kalibrasyon önerisi | %69 | %77 | %79 |
+| 0,6–1,8 kat | %60 | %68 | %73 |
+| 0,4–2,5 kat (gerçek oynamaya yakın) | %66 | %80 | %84 |
+| 0,4–2,5 + kalibrasyon önerisi | %70 | %83 | %86 |
+
+- **Sonuç:** Hesap doğru, girdi dar. Dar aralıkta "%85" neredeyse yazı tura. Kalibrasyon önerisi hatanın büyük bölümünü kapatıyor (57 → 77). Kalan fark işlerin birlikte kaymasından gelir (bağımsız çekiyoruz); ortak risk girmek bunun yoludur.
+- **Yapılan:** Kötümser tahminlerin ortancası olasının 1,5 katından azsa ve biten işler bunu haklı çıkarmıyorsa `dar_aralik` uyarısı çıkar (web ve MCP).
+- **Mülakat sorusu:** "Aracın %85 diyorsa gerçekten %85 mi?" Girdiye bağlı. Dar aralıkla %57'ye kadar düştüğünü gerçek veride ölçtüm; bu yüzden araç dar aralığı söylüyor ve biten işlerden öğreniyor.

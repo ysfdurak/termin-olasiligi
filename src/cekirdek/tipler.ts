@@ -102,7 +102,8 @@ export interface Bulgu {
     | 'devam_asti'
     | 'devam_ters'
     | 'veri_tarihi_eski'
-    | 'baslangic_gelecek';
+    | 'baslangic_gelecek'
+    | 'dar_aralik';
   isler?: string[];
   deger?: string;
 }

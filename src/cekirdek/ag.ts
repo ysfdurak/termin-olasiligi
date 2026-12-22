@@ -142,6 +142,7 @@ export function dogrula(p: Proje, bugunTarih?: string): Bulgu[] {
   }
 
   // Aynı sorumluya paralel yürüyebilen iki iş verilmişse ve kaynak kısıtı kapalıysa bunu söyler.
+  darAralik(isler, b);
   // Kaynak kısıtı açıksa araç bu işleri zaten sıraya koyar; uyarıya gerek yok.
   if (p.kaynakKisiti) {
     // Sorumlu hücresi tek kaynak sayılır; "Ali, Veli" yazılırsa Ali başka işte aynı anda çalışabilir görünür.
@@ -204,6 +205,22 @@ function bitenleriDenetle(p: Proje, isler: Is[], sira: number[], b: Bulgu[]): vo
   }
   if (uzun.length) b.push({ seviye: 'uyari', kod: 'gercek_uzun', isler: uzun, deger: String(ust) });
 }
+
+/**
+ * Aralıklar gerçekte olduğundan dar mı? 3.867 gerçek yazılım işinde (SiP veri kümesi) on işten biri tahminin 2,25 katını aştı.
+ * Aynı işler ±%20 aralıkla girilince "%85" denen tarih gerçekte ancak %57 tuttu (docs/PROJE.md §4.9). Hesap doğru olsa da
+ * girdi dar olunca olasılık iyimser çıkar; kullanıcı bunu sonuçtan göremez. Biten işler aralıkların tuttuğunu gösteriyorsa susar.
+ */
+function darAralik(isler: Is[], b: Bulgu[]): void {
+  const biten = isler.filter((is) => is.durum === 'bitti' && typeof is.gerceklesen === 'number' && is.gerceklesen > 0 && is.kotumser > 0);
+  if (biten.length >= 10 && biten.filter((is) => is.gerceklesen! > is.kotumser).length <= biten.length * 0.1) return;
+  const kat = isler.filter((is) => !bittiMi(is) && is.olasi > 0 && is.kotumser > is.olasi).map((is) => is.kotumser / is.olasi).sort((x, y) => x - y);
+  if (kat.length < 5) return;
+  const orta = kat[kat.length >> 1];
+  if (orta < DAR_KAT) b.push({ seviye: 'uyari', kod: 'dar_aralik', deger: String(Math.round((orta - 1) * 100)) });
+}
+/** Kötümser / olası oranının ortancası bunun altındaysa aralık dar sayılır. */
+const DAR_KAT = 1.5;
 
 /** Ortak risklerin denetimi: kod, olasılık, üç noktalı gecikme ve etkilenen işler. */
 function riskDenetle(p: Proje, kodlar: Map<string, number>, b: Bulgu[]): void {
