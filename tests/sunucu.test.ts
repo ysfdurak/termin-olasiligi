@@ -80,6 +80,8 @@ test('MCP araçları: liste, örnek, bitiş olasılığı (kapsam sayıları), M
     assert.ok(t.title && /^[\x20-\x7E]+$/.test(t.title), `${t.name}: İngilizce başlık yok`);
     assert.equal(t.annotations?.destructiveHint, false, t.name);
   }
+  // Tanınmayan alan her araçta reddedilir ve söylenir (MCP turu, 24 Aralık 2026)
+  for (const { name } of (await c.listTools()).tools) { const y: any = await c.callTool({ name, arguments: { boyle_bir_alan_yok: 1 } }); assert.ok(y.isError && /boyle_bir_alan_yok/.test(y.content[0].text), name); }
   const ornekler = json(await c.callTool({ name: 'ornek_projeler', arguments: {} }));
   assert.equal(ornekler.length, 3);
   const r: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { ornek: 'ornek-yontem', tur: 20000 } });

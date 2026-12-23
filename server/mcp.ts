@@ -12,6 +12,10 @@ import {
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
+// Katı girdi: tanınmayan alan sessizce atılmaz, geçerli alanlarla birlikte söylenir. Yanlış yazılan ayar yok sayılınca
+// araç başka bir işi yapıp başarılı görünüyordu (MCP turu, 24 Aralık 2026; ilk kez Teşvik'te görüldü, TSV-01).
+const kati = <T extends z.ZodRawShape>(sekil: T) => z.strictObject(sekil, { error: (i) => (i.code === 'unrecognized_keys' ? `Tanınmayan alan / unknown field: ${i.keys.join(', ')}. Geçerli alanlar / valid fields: ${Object.keys(sekil).join(', ') || '-'}` : undefined) });
+
 export const MCP_TUR_SINIRI = 20000;
 /**
  * Bir hesapta tur × iş sayısı üst sınırı. Simülasyon istek iş parçacığında koşar; 500 işlik projede 20.000 tur sunucuyu
@@ -23,7 +27,7 @@ const URI = 'ui://termin/egri.html';
 const OKU = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
 const tarihSema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-AA-GG biçiminde olmalı');
-const isSema = z.object({
+const isSema = kati({
   kod: z.string().min(1).max(20).describe('Short unique task code, e.g. "A" or "T12"; used in onculler and in results'),
   ad: z.string().min(1).max(SINIR.adUzunluk).describe('Task name'),
   iyimser: z.number().min(0).max(SINIR.sure).describe('Optimistic duration in working days (best case)'),
@@ -35,7 +39,7 @@ const isSema = z.object({
   durum: z.enum(['bekliyor', 'devam', 'bitti']).optional().describe('bekliyor (not started, default), devam (in progress) or bitti (done; give gerceklesen)'),
   gerceklesen: z.number().min(0).max(SINIR.sure).optional().describe('Actual duration of a finished task (working days); required when durum is "bitti"'),
 });
-const projeSema = z.object({
+const projeSema = kati({
   id: z.string().max(40).optional().describe('Project id; returned by the tools so later calls can refer to it'),
   ad: z.string().max(120).describe('Project name'),
   baslangic: tarihSema.describe('First working day'),
@@ -46,7 +50,7 @@ const projeSema = z.object({
   kaynakKisiti: z.boolean().optional().describe('If true, tasks of the same owner do not run at the same time; the tool orders them by criticality'),
   riskler: z
     .array(
-      z.object({
+      kati({
         kod: z.string().min(1).max(20).describe('Short unique risk code'),
         ad: z.string().max(SINIR.adUzunluk).describe('Risk name'),
         olasilik: z.number().min(0).max(1).describe('Probability that the risk occurs (0–1)'),
@@ -221,7 +225,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
 
     s.registerTool(
       'ornek_projeler',
-      { title: 'List sample projects', description: 'Lists ready-made sample projects (ID, name, number of tasks, start and planned finish date). Start here if the user has no project of their own.', inputSchema: z.object({ dil: kaynak.dil }), annotations: OKU },
+      { title: 'List sample projects', description: 'Lists ready-made sample projects (ID, name, number of tasks, start and planned finish date). Start here if the user has no project of their own.', inputSchema: kati({ dil: kaynak.dil }), annotations: OKU },
       sar('ornek_projeler', (a: { dil?: 'tr' | 'en' }) =>
         metin(ornekProjeler(bugun(), a.dil || 'tr').map((p) => ({ ornek: p.id, ad: p.ad, aciklama: p.aciklama, isSayisi: p.isler.length, baslangic: p.baslangic, planTarihi: p.planTarihi }))),
       ),
@@ -233,7 +237,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         title: 'Load a project',
         description:
           'Builds and validates a project from Excel/CSV text (first row is the header: task code, name, optimistic, most likely and pessimistic days, predecessors; Turkish and English headers and Pusula exports are recognised) or from a task list. Nothing is saved; pass the returned "proje" object to the other tools.',
-        inputSchema: z.object({
+        inputSchema: kati({
           ad: z.string().min(1).max(120).describe('Project name'),
           baslangic: tarihSema.optional().describe('Start date; defaults to the next working day'),
           planTarihi: tarihSema.optional().describe('Promised finish date (YYYY-MM-DD), optional'),
@@ -278,7 +282,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         title: 'Finish date probability',
         description:
           'Gives the P50/P85/P95 finish dates, the probability of meeting the planned date and, optionally, of finishing by a given date. In clients that support it, shows the probability curve as an interactive chart. For questions like "when will it finish?" or "will we make 30 March?".',
-        inputSchema: z.object({ ...kaynak, tarih: tarihSema.optional().describe('Date to check the probability of finishing by'), tur: turSema }),
+        inputSchema: kati({ ...kaynak, tarih: tarihSema.optional().describe('Date to check the probability of finishing by'), tur: turSema }),
         annotations: OKU,
         // ext-apps 2.2 entrypoints: kullanıcı eğriyi sohbet açmadan host'un kendi menüsünden (global) ya da bir sohbetin
         // içinden (thread) açabilir. Host aracı `{}` ile çağırır: o zaman hesap yok, örnek proje seçimi döner.
@@ -314,7 +318,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
       {
         title: 'Riskiest tasks',
         description: 'Ranks the tasks that move the finish date most: sensitivity (correlation of task duration with project duration) and criticality (share of runs in which the task is on the critical path), ordered by their product. For "what drives the deadline?" or "where should we focus?".',
-        inputSchema: z.object({ ...kaynak, adet: z.number().int().min(1).max(50).optional().describe('How many tasks (default 5)'), tur: turSema }),
+        inputSchema: kati({ ...kaynak, adet: z.number().int().min(1).max(50).optional().describe('How many tasks (default 5)'), tur: turSema }),
         annotations: OKU,
       },
       sar('en_riskli_isler', async (a: Kaynak & { adet?: number; tur?: number }) => {
@@ -330,9 +334,9 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
       {
         title: 'Try a what-if scenario',
         description: 'Shows how the result changes if the three-point estimates of one or more unfinished tasks change (both runs use the same random numbers). For "what if we add a developer?": lower the estimates of that task.',
-        inputSchema: z.object({
+        inputSchema: kati({
           ...kaynak,
-          degisiklikler: z.array(z.object({ kod: z.string().max(20).describe('Code of the unfinished task to change'), iyimser: z.number().min(0).max(SINIR.sure).describe('New optimistic duration (working days)'), olasi: z.number().min(0).max(SINIR.sure).describe('New most likely duration (working days)'), kotumser: z.number().min(0).max(SINIR.sure).describe('New pessimistic duration (working days)') })).min(1).max(20).describe('New three-point estimates for one or more tasks'),
+          degisiklikler: z.array(kati({ kod: z.string().max(20).describe('Code of the unfinished task to change'), iyimser: z.number().min(0).max(SINIR.sure).describe('New optimistic duration (working days)'), olasi: z.number().min(0).max(SINIR.sure).describe('New most likely duration (working days)'), kotumser: z.number().min(0).max(SINIR.sure).describe('New pessimistic duration (working days)') })).min(1).max(20).describe('New three-point estimates for one or more tasks'),
           tur: turSema,
         }),
         annotations: OKU,
@@ -366,7 +370,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
       {
         title: 'Update a task estimate',
         description: 'Changes the estimate of a task, or marks it done with its actual duration, and recalculates. Nothing is saved: use the returned "proje" object in later calls. For "design took 7 days, update it".',
-        inputSchema: z.object({
+        inputSchema: kati({
           ...kaynak,
           kod: z.string().max(20).describe('Code of the task to update'),
           iyimser: z.number().min(0).max(SINIR.sure).optional().describe('New optimistic duration (working days)'),
