@@ -14,7 +14,7 @@
 | **Kimin için** | Proje yöneticisi ve ekip lideri (tahmin girer), yönetici (tarihe ne kadar güvenebileceğini okur), portföy ziyaretçisi (2 dakikada yöntemi görür) |
 | **Canlı adres** | https://termin.ysfdurak.com (TR/EN) · MCP: `https://termin.ysfdurak.com/mcp` |
 | **Depo** | github.com/ysfdurak/termin-olasiligi |
-| **Durum** | Sürüm 0.3.5, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 81 birim ve sunucu testi (24 Aralık 2026) |
+| **Durum** | Sürüm 0.3.5, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 82 birim ve sunucu testi (24 Aralık 2026) |
 | **Kapsam dokümanı** | Claude Docs: "Termin Olasılığı — Kapsam Dokümanı" (16 Kasım 2026) |
 
 ![Projeler ekranı](gorseller/projeler.png)
@@ -514,7 +514,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
-| 2026-12-24 | – | Girilmemiş resmî tatil sonuç başlığında söylenir ve tek düğmeyle çıkarılır, bayramlar Diyanet takviminden, örneklerde tatil dolu gelir (TOL-01). MCP `en_riskli_isler` ortak riskleri de döner (TOL-04). `tests/resmi-tatil.test.ts` |
+| 2026-12-24 | – | Girilmemiş resmî tatil sonuç başlığında söylenir ve tek düğmeyle çıkarılır, bayramlar Diyanet takviminden, örneklerde tatil dolu gelir (TOL-01). MCP `en_riskli_isler` ortak riskleri de döner (TOL-04). İstek sınırı IPv6'da /64 bloğuyla sayılır (`server/guvenlik.ts` › `sinirAnahtari`, `tests/sinir-anahtari.test.ts`). `tests/resmi-tatil.test.ts` |
 | 2026-12-22 | – | Bugünün tarihi ortak çatıdan gelir (Türkiye günü). |
 | 2026-12-22 | – | CSV okuma ve yazma ortak pakette (`src/cekirdek/ice-aktarma.mjs`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Düzelen: başlığın üstünde virgüllü rapor adı olan dosyada sütunlar bulunamıyordu; "=" ile başlayan iş adı dışa aktarılıp geri alınınca başına ' ekleniyordu. "1.500" eskisi gibi uyarıyla 1,5 okunur. |
 | 2026-12-19 | 0.3.1 | Kullanıcı kararı: MCP'de aynı anda en çok 1 ağır hesap (bitiş olasılığı, en riskli işler, senaryo, tahmin güncelleme); hesap sürerken gelen ikinci ağır istek 429 "meşgul" ve `Retry-After: 2` alır. Bunun için simülasyon adımlı oldu (`simuleEtAdim`, `senaryoDeneAdim`: ~50.000 iş-turunda bir olay döngüsüne döner; rastgele sayı sırası aynı, sonuç birebir aynı); hesap sürerken sayfa ve `/healthz` beklemez. Tur × iş bütçesi 1.000.000 kaldı. `tests/kararlar-19.test.ts` |

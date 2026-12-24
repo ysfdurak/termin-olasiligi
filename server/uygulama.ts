@@ -3,7 +3,7 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { CSP_UYGULAMA, GovdeHatasi, baslikYaz, govdeOku, hizSiniri, istemciIp, kaynakIzinli } from './guvenlik.ts';
+import { CSP_UYGULAMA, GovdeHatasi, baslikYaz, govdeOku, hizSiniri, istemciIp, kaynakIzinli, sinirAnahtari } from './guvenlik.ts';
 import { HAFIF_ARACLAR, mcpIsleyici } from './mcp.ts';
 
 const TUR: Record<string, string> = {
@@ -87,7 +87,7 @@ export function uygulama(ayar: Ayar) {
     try {
       const url = new URL(req.url || '/', 'http://yerel');
       const yol = url.pathname;
-      const ip = istemciIp(req);
+      const ip = sinirAnahtari(istemciIp(req));
 
       if (yol === '/healthz') return json(res, 200, { ok: true }); // bütün projelerde aynı biçim
 
