@@ -70,6 +70,23 @@ try:
         kontrol('erken' in pg.inner_text('.kiyas-tablo'), 'senaryo öne çekiyor')
         pg.screenshot(path=str(CIKTI / 'senaryo.png'), full_page=True)
 
+        # TOL-01: girilmemiş resmî tatil sonuç başlığında söylenir; düğme çıkarır, tarih ileri kayar, uyarı kalkar
+        pg.goto(B + '/')
+        pg.evaluate("""() => localStorage.setItem('termin.v1', JSON.stringify({surum:1, ornekDegisiklik:{}, projeler:[{id:'p-tatil', ad:'Tatil denemesi', baslangic:'2026-12-28',
+          isler:[{kod:'A', ad:'Kurulum', iyimser:40, olasi:40, kotumser:40, onculler:[]}]}]}))""")
+        pg.reload()
+        pg.goto(B + '/#/p/p-tatil/sonuc')
+        pg.wait_for_selector('.tatil-uyari')
+        once = pg.inner_text('.manset')
+        kontrol('1 resmî tatil iş günü sayıldı' in once and '19 Şubat 2027' in once, 'sayılan resmî tatil söyleniyor: ' + once[:300])
+        pg.screenshot(path=str(CIKTI / 'tatil-uyari.png'))
+        pg.click('.tatil-uyari button')
+        pg.wait_for_selector('.tatil-uyari', state='detached')
+        pg.wait_for_selector('text=22 Şubat 2027')
+        pg.evaluate("() => localStorage.clear()")
+        pg.goto(B + '/')
+        pg.reload()
+
         # Ö-024: biten işi olan örnekte kötümser tamponu önerisi ve kalibre edilmiş tahminle deneme
         pg.goto(B + '/#/p/ornek-panel/sonuc')
         pg.wait_for_selector('.tampon-kutu')

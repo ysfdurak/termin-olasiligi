@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { riskGeriAl } from '../../cekirdek/duzenle.ts';
 import { sayiOku, tarihOku } from '../../cekirdek/ice-aktar.ts';
 import { SINIR, riskBos } from '../../cekirdek/ag.ts';
-import { sabitResmiTatiller } from '../../cekirdek/takvim.ts';
+import { resmiTatilEkle } from '../../cekirdek/takvim.ts';
 import { useDil } from '../i18n.js';
 import { GeriAl } from '../bilesenler/GeriAl.jsx';
 import { hamSayi } from '../bicim.js';
@@ -69,9 +69,7 @@ export function Ayarlar({ proje, guncelle, bulgular, tatilTaslak, setTatilTaslak
   };
   const resmiEkle = () => {
     olay('tatil_ekle');
-    const yil = Number(proje.baslangic.slice(0, 4));
-    const yeni = [...new Set([...(proje.tatiller || []), ...sabitResmiTatiller(yil), ...sabitResmiTatiller(yil + 1)])].filter((d) => d >= proje.baslangic).sort();
-    guncelle({ ...proje, tatiller: yeni.slice(0, SINIR.tatil) });
+    guncelle({ ...proje, tatiller: resmiTatilEkle(proje.baslangic, proje.baslangic, proje.tatiller).slice(0, SINIR.tatil) });
   };
   const risklerYaz = (r) => guncelle({ ...proje, riskler: r.length ? r : undefined });
   const riskSil = (i) => {

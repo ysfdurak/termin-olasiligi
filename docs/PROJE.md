@@ -14,7 +14,7 @@
 | **Kimin için** | Proje yöneticisi ve ekip lideri (tahmin girer), yönetici (tarihe ne kadar güvenebileceğini okur), portföy ziyaretçisi (2 dakikada yöntemi görür) |
 | **Canlı adres** | https://termin.ysfdurak.com (TR/EN) · MCP: `https://termin.ysfdurak.com/mcp` |
 | **Depo** | github.com/ysfdurak/termin-olasiligi |
-| **Durum** | V1 (27 Kasım 2026): çekirdek, web, MCP + MCP App. Yayın bekliyor (depo, Cloudflare kaydı, VPS kurulumu) |
+| **Durum** | Sürüm 0.3.5, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 81 birim ve sunucu testi (24 Aralık 2026) |
 | **Kapsam dokümanı** | Claude Docs: "Termin Olasılığı — Kapsam Dokümanı" (16 Kasım 2026) |
 
 ![Projeler ekranı](gorseller/projeler.png)
@@ -38,7 +38,7 @@
 | Kalibrasyon ve Domino ayrı proje değil, V2/V3 modülü | Aynı çekirdeği kullanırlar; ayrı projeler zayıf kalırdı |
 | Pusula'ya bağlı değil, Excel/CSV ile çalışır | Pusula kullanmayan şirket için de gerçekçi olsun |
 | V1'de kaynak kısıtı, tatil, maliyet yok | Kapsam: tek soruya cevap. "Aynı sorumlu, çakışan işler" uyarısıyla dürüstçe söyleniyor |
-| İş günü birimi, hafta sonu atlanır | Proje planları iş günüyle konuşulur; tatil takvimi V1 dışı |
+| İş günü birimi, hafta sonu atlanır | Proje planları iş günüyle konuşulur; tatil V2'de geldi (4.7) |
 
 **Claude'un varsayılan olarak seçtikleri** (kapsamdaki açık sorular; değiştirmek istersen söyle):
 ad *Termin Olasılığı / Deadline Odds*, iş günü, Pusula bağlantısı Excel dışa aktarmasıyla, ziyaretçi
@@ -187,8 +187,26 @@ flowchart LR
 
 **Tatil takvimi** (`takvim.ts`): her fonksiyon isteğe bağlı tatil listesi alır. `isGunuSay` hafta hafta
 hızlı sayar, sonra aralığa düşen hafta içi tatilleri düşer (hafta sonuna düşen tatil iki kez düşülmez,
-testi var). "Sabit resmî tatilleri ekle" düğmesi 1 Ocak, 23 Nisan, 1 Mayıs, 19 Mayıs, 15 Temmuz,
-30 Ağustos ve 29 Ekim'i ekler; Ramazan ve Kurban Bayramı her yıl değiştiği için bilerek eklenmez.
+testi var). `resmiTatiller(yil)` yedi sabit günü ve 2026–2030 için Ramazan (3 gün) ile Kurban
+Bayramı'nı (4 gün) verir. Bayram tarihleri Diyanet'in "Dinî günler listesi"ndendir
+(vakithesaplama.diyanet.gov.tr, 24 Aralık 2026'da yıl yıl okundu); Sentetik Veri Atölyesi aynı listeyi kullanır.
+Yarım gün arifeler eklenmez.
+
+**Girilmemiş tatil sessiz kalmaz (24 Aralık 2026, TOL-01).** 28 Aralık'ta başlayan 40 iş günlük proje 19 Şubat
+çıkıyordu; bu ancak 1 Ocak çalışılırsa doğrudur ve ekran bunu söylemiyordu. Artık sonuç başlığı girilmemiş
+hafta içi tatilleri sayar ve düğme hepsini projeye ekler:
+
+```ts
+export function sayilanResmiTatiller(baslangic: string, bitis: string, tatiller?: Tatil): string[] {
+  const k = kume(tatiller);
+  return yillar(baslangic, bitis).flatMap(resmiTatiller).filter((g) => g >= baslangic && g <= bitis && haftaIci(tarih(g)) && !k?.has(g));
+}
+```
+
+`bitis` %95 tarihidir: üç tarihin de içine düşen tatil yakalansın. Düğme bir sonraki yılı da ekler, çünkü tatil
+çıkınca bitiş kayar ve yeni bir tatile değebilir. Tatil kendiliğinden çıkarılmaz: 1 Ocak'ta çalışan depo da var.
+MCP `bitis_olasiligi` aynı günleri `isGunuSayilanResmiTatiller` alanında döner. Hazır örnekler Gebze'deki depoyu
+anlattığı için tatil girilmiş gelir. Test: `tests/resmi-tatil.test.ts`, tarayıcıda `tests/e2e/gezinti.py`.
 
 **Ortak risk** (`simulasyon.ts` › `riskleriDerle`): her turda risk `olasilik` ile gerçekleşir. Gerçekleşirse
 üç noktalı gecikmeden **bir kez** çekilir ve listelenen her işe aynı değer eklenir. Bağımsız gecikmeler
@@ -201,7 +219,7 @@ değilse bolluk emer).
 - Boşluk doldurma (insertion): her sorumlu için boş aralık listesi tutmak. Kötümserliği giderir, kod
   karmaşıklaşır; önce gerçek bir projede farkın ne kadar olduğuna bak.
 - Kısmi kapasite: "Ece haftanın yarısında bu projede" gibi. Şu an bir kişi = bir iş.
-- Dinî bayramlar için yıl tablosu (Diyanet takvimi) eklenebilir; şimdilik elle giriliyor.
+- Bayram tablosu 2030'da biter; sonraki yıllar `takvim.ts` › `BAYRAM`'a Diyanet listesinden eklenir.
 - **Burada bir test daha yapalım:** İade örneğinde sorumlular dolu. Kaynak kısıtını açıp %85'in ne kadar
   kaydığını gerçek bir projenle karşılaştır; tarayıcı denemesinde kısıt + 7 tatil + 1 risk %85'i
   46,9'dan 52,2 iş gününe taşıdı.
@@ -233,7 +251,7 @@ src/cekirdek/
   duzenle.ts     iş silme (ardıllar silinenin öncüllerine bağlanır), geri alma (yalnız silinen öğe ve bağları) ve kod değiştirme
   klasik.ts      klasik PERT ile Monte Carlo farkının bu projedeki nedeni
   sapma.ts       biten işlerde gerçekleşen/olası, kalibrasyon göstergesi ve kötümser tamponu önerisi (τ = %10, büzülme κ = 10)
-  takvim.ts      iş günü ↔ tarih, tatil listesi, sabit resmî tatiller
+  takvim.ts      iş günü ↔ tarih, tatil listesi, resmî tatiller (bayramlar 2026–2030), girilmemiş tatili bulma
   ice-aktar.ts   CSV okuyucu, başlık eşleme (TR/EN/Pusula), CSV yazıcı (formül enjeksiyonu önlemi)
   ornekler.ts    üç örnek proje (tarihler bugüne göre; panel örneğinde veri tarihi = bugün)
   metin.ts       bulgu metinleri TR/EN (web ve MCP aynı cümle)
@@ -350,7 +368,7 @@ sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör
 
 - İş süreleri bağımsız çekilir; birlikte kayan işler ortak risk olarak girilmeli (V2). Korelasyon katsayısı yok.
 - Kaynak kısıtı isteğe bağlı ve boşluk doldurmaz (biraz kötümser); kısmi kapasite yok.
-- Tatiller elle ya da sabit resmî tatil düğmesiyle; dinî bayramlar elle. Vardiya yok. "Devam eden" iş toplam süresiyle hesaplanır; veri tarihi onun bugünden önce bitmesini
+- Resmî tatiller düğmeyle ya da sonuç ekranındaki uyarıdan girilir; bayram tarihleri 2026–2030, yarım gün arife ve vardiya yok. Yalnız Türkiye takvimi bilinir. "Devam eden" iş toplam süresiyle hesaplanır; veri tarihi onun bugünden önce bitmesini
   engeller ama "kalan gün" alanı yok (Pusula bağlantısında eklenmeli). Kötümser tahminini aşmış devam işi veri tarihinde bitmiş sayılır; Sonuç ekranı bunu uyarıyla söyler.
 - **V1.1:** Pusula MCP'sinden doğrudan proje çekme. **V2:** kalibrasyon (Aralık 2026: kötümser tamponu önerisi, büzülmeli kategori; otomatik düzeltme yok),
   girişli kayıt. **V3:** Domino (gecikmenin ağda yayılımı).
@@ -496,6 +514,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2026-12-24 | – | Girilmemiş resmî tatil sonuç başlığında söylenir ve tek düğmeyle çıkarılır, bayramlar Diyanet takviminden, örneklerde tatil dolu gelir (TOL-01). MCP `en_riskli_isler` ortak riskleri de döner (TOL-04). `tests/resmi-tatil.test.ts` |
 | 2026-12-22 | – | Bugünün tarihi ortak çatıdan gelir (Türkiye günü). |
 | 2026-12-22 | – | CSV okuma ve yazma ortak pakette (`src/cekirdek/ice-aktarma.mjs`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Düzelen: başlığın üstünde virgüllü rapor adı olan dosyada sütunlar bulunamıyordu; "=" ile başlayan iş adı dışa aktarılıp geri alınınca başına ' ekleniyordu. "1.500" eskisi gibi uyarıyla 1,5 okunur. |
 | 2026-12-19 | 0.3.1 | Kullanıcı kararı: MCP'de aynı anda en çok 1 ağır hesap (bitiş olasılığı, en riskli işler, senaryo, tahmin güncelleme); hesap sürerken gelen ikinci ağır istek 429 "meşgul" ve `Retry-After: 2` alır. Bunun için simülasyon adımlı oldu (`simuleEtAdim`, `senaryoDeneAdim`: ~50.000 iş-turunda bir olay döngüsüne döner; rastgele sayı sırası aynı, sonuç birebir aynı); hesap sürerken sayfa ve `/healthz` beklemez. Tur × iş bütçesi 1.000.000 kaldı. `tests/kararlar-19.test.ts` |

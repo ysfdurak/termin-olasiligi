@@ -96,7 +96,7 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
         </span>
       </nav>
       {sekme !== 'isler' && gecerli && tarihEski}
-      {sekme === 'sonuc' && (tarihIste || <Sonuc proje={proje} sim={sim} bulgular={bulgular} gecerli={gecerli} tur={tur} />)}
+      {sekme === 'sonuc' && (tarihIste || <Sonuc proje={proje} guncelle={guncelle} sim={sim} bulgular={bulgular} gecerli={gecerli} tur={tur} />)}
       {sekme === 'isler' && <Isler proje={proje} guncelle={guncelle} bulgular={bulgular} sim={sim} tarihIste={tarihIste || tarihEski} tatilTaslak={tatilTaslak} setTatilTaslak={setTatilTaslak} />}
       {sekme === 'senaryo' && (tarihIste || <Senaryo bellek={senaryo} proje={proje} sim={sim} gecerli={gecerli} tur={tur} />)}
       {sekme === 'nasil' && (tarihIste || <Nasil proje={proje} sim={sim} gecerli={gecerli} />)}
