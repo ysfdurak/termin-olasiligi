@@ -11,9 +11,9 @@ import {
   sablonBasliklari,
   projedenSatirlar,
 } from "../../cekirdek/ice-aktar.ts";
-import { bittiMi } from "../../cekirdek/ag.ts";
+import { bittiMi, SINIR } from "../../cekirdek/ag.ts";
 import { klasikFark } from "../../cekirdek/klasik.ts";
-import { atlananTatil, bitisTarihi } from "../../cekirdek/takvim.ts";
+import { atlananTatil, bitisTarihi, resmiTatilEkle, sayilanResmiTatiller } from "../../cekirdek/takvim.ts";
 import { enOynatan, riskSirasi } from "../../cekirdek/simulasyon.ts";
 import { bulguMetni } from "../../cekirdek/metin.ts";
 import { useDil } from "../i18n.js";
@@ -50,7 +50,7 @@ function olasilikSinifi(p) {
   return p >= 0.8 ? "iyi" : p >= 0.5 ? "orta" : "kotu";
 }
 
-export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
+export function Sonuc({ proje, guncelle, sim, bulgular, gecerli, tur }) {
   const { t, dil } = useDil();
   const [tumu, setTumu] = useState(false);
   const [kopya, setKopya] = useState(false);
@@ -101,6 +101,13 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
           })
         : "");
   const tatilSayisi = atlananTatil(proje.baslangic, bitisTarihi(proje.baslangic, s.p95, proje.tatiller), proje.tatiller);
+  // Girilmemiş resmî tatil iş günü sayılır ve tarih erken çıkar: sonuç bunu söyler, tek düğmeyle düzeltir (TOL-01)
+  const p95Tarih = bitisTarihi(proje.baslangic, s.p95, proje.tatiller);
+  const sayilan = hepsiBitti ? [] : sayilanResmiTatiller(proje.baslangic, p95Tarih, proje.tatiller);
+  const tatilleriCikar = () => {
+    olay("tatil_ekle");
+    guncelle({ ...proje, tatiller: resmiTatilEkle(proje.baslangic, p95Tarih, proje.tatiller).slice(0, SINIR.tatil) });
+  };
   const klasik = klasikFark(proje, s);
   const ozetCumle = bittiCumle || t("ozet_cumle", {
     ad: proje.ad,
@@ -193,6 +200,17 @@ export function Sonuc({ proje, sim, bulgular, gecerli, tur }) {
             ]
               .filter(Boolean)
               .join(" · ")}
+          </p>
+        )}
+        {sayilan.length > 0 && (
+          <p className="tatil-uyari">
+            {t("tatil_sayildi", {
+              n: sayilan.length,
+              liste: sayilan.slice(0, 4).map((g) => tarih(g, dil)).join(", ") + (sayilan.length > 4 ? "…" : ""),
+            })}{" "}
+            <button type="button" className="dugme ikincil" onClick={tatilleriCikar}>
+              {t("tatil_cikar")}
+            </button>
           </p>
         )}
         {!hepsiBitti && <Bulgular bulgular={onemli} />}

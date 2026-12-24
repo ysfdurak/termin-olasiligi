@@ -87,11 +87,43 @@ export function gecenIsGunu(baslangic: string, tarih: string, tatiller?: Tatil):
 }
 
 /**
- * Türkiye'nin her yıl aynı güne düşen resmî tatilleri (yarım gün arifeler hariç).
- * Ramazan ve Kurban Bayramı her yıl değişir; o günleri kullanıcı kendisi ekler.
+ * Bayramların 1. günü: Diyanet "Dinî günler listesi" (vakithesaplama.diyanet.gov.tr, 24 Aralık 2026'da okundu).
+ * Aynı liste Sentetik Veri Atölyesi'nde de var (web/js/takvim.js). Listede olmayan yılda yalnız sabit tatiller bilinir.
  */
-export function sabitResmiTatiller(yil: number): string[] {
-  return ['01-01', '04-23', '05-01', '05-19', '07-15', '08-30', '10-29'].map((g) => `${yil}-${g}`);
+const BAYRAM: Record<number, [ramazan: string, kurban: string]> = {
+  2026: ['2026-03-20', '2026-05-27'],
+  2027: ['2027-03-09', '2027-05-16'],
+  2028: ['2028-02-26', '2028-05-05'],
+  2029: ['2029-02-14', '2029-04-24'],
+  2030: ['2030-02-04', '2030-04-13'],
+};
+/** 400 tatil sınırına (SINIR.tatil) sığacak en uzun aralık */
+const EN_COK_YIL = 40;
+
+const ardisik = (ilk: string, n: number) => Array.from({ length: n }, (_, i) => metin(new Date(tarih(ilk).getTime() + i * GUN)));
+
+/** Türkiye'nin o yılki resmî tatilleri: 7 sabit gün, Ramazan (3 gün) ve Kurban (4 gün) Bayramı. Yarım gün arifeler hariç. */
+export function resmiTatiller(yil: number): string[] {
+  const sabit = ['01-01', '04-23', '05-01', '05-19', '07-15', '08-30', '10-29'].map((g) => `${yil}-${g}`);
+  const b = BAYRAM[yil];
+  return [...new Set([...sabit, ...(b ? [...ardisik(b[0], 3), ...ardisik(b[1], 4)] : [])])].sort();
+}
+
+function yillar(ilk: string, son: string, ek = 0): number[] {
+  const a = Number(ilk.slice(0, 4)), n = Number(son.slice(0, 4)) + ek - a + 1;
+  return Array.from({ length: Math.min(EN_COK_YIL, Math.max(1, n || 1)) }, (_, i) => a + i);
+}
+
+/** Aralıkta olup projede tatil olarak girilmemiş resmî tatiller: hesap bu günleri iş günü saydı (TOL-01). */
+export function sayilanResmiTatiller(baslangic: string, bitis: string, tatiller?: Tatil): string[] {
+  const k = kume(tatiller);
+  return yillar(baslangic, bitis).flatMap(resmiTatiller).filter((g) => g >= baslangic && g <= bitis && haftaIci(tarih(g)) && !k?.has(g));
+}
+
+/** Girilen tatilleri koruyup başlangıçtan bitişin ertesi yılına kadarki resmî tatilleri ekler (bitiş kayınca da yetsin). */
+export function resmiTatilEkle(baslangic: string, bitis: string, tatiller?: Tatil): string[] {
+  const resmi = yillar(baslangic, bitis, 1).flatMap(resmiTatiller).filter((g) => g >= baslangic);
+  return [...new Set([...(kume(tatiller) ?? []), ...resmi])].sort();
 }
 
 /** Bugünün tarihi (Türkiye saati), YYYY-MM-DD. */

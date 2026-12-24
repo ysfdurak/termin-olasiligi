@@ -8,7 +8,7 @@ import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@model
 import { z } from 'zod';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR,
+  DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR, bittiMi, sayilanResmiTatiller,
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
@@ -136,6 +136,10 @@ function tarihli(p: Proje, gun: number) {
 
 const uyariMetinleri = (p: Proje, dil: 'tr' | 'en') => dogrula(p, bugun()).filter((x) => x.seviye === 'uyari').map((x) => bulguMetni(x, dil));
 
+/** Ortak risklerin termine etkisi (bitis_olasiligi ve en_riskli_isler aynı alanı döner) */
+const ortakRiskler = (s: Sonuc) =>
+  (s.riskler ?? []).map((r) => ({ kod: r.kod, ad: r.ad, gerceklesme: yuvarla(r.gerceklesme, 3), gerceklesinceTerminKaymasiGun: yuvarla(r.etki), ortalamaGecikmeGun: yuvarla(r.ortalamaGecikme) }));
+
 function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
   const uyarilar = uyariMetinleri(p, dil);
   const o: Record<string, unknown> = {
@@ -155,9 +159,10 @@ function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
   const istenen = kisaltilan.get(s);
   if (istenen) o.turKisaltildi = { istenen, kullanilan: s.tur, neden: `tur × iş sayısı en çok ${MCP_HESAP_BUTCESI.toLocaleString('tr-TR')} / runs × tasks capped at ${MCP_HESAP_BUTCESI.toLocaleString('en-US')}` };
   if (s.hedef) o.hedef = { tarih: bitisTarihi(p.baslangic, Math.max(1, s.hedef.gun), p.tatiller), gun: s.hedef.gun, olasilik: yuvarla(s.hedef.olasilik, 3) };
-  if (s.riskler) {
-    o.ortakRiskler = s.riskler.map((r) => ({ kod: r.kod, ad: r.ad, gerceklesme: yuvarla(r.gerceklesme, 3), gerceklesinceTerminKaymasiGun: yuvarla(r.etki), ortalamaGecikmeGun: yuvarla(r.ortalamaGecikme) }));
-  }
+  if (s.riskler) o.ortakRiskler = ortakRiskler(s);
+  // Girilmemiş resmî tatiller iş günü sayıldı; web sonuç ekranı da aynısını söyler (TOL-01)
+  const sayilan = sayilanResmiTatiller(p.baslangic, bitisTarihi(p.baslangic, s.p95, p.tatiller), p.tatiller);
+  if (sayilan.length && !p.isler.every(bittiMi)) o.isGunuSayilanResmiTatiller = { ulke: 'TR', gunler: sayilan.slice(0, 30), not: dil === 'en' ? 'Counted as working days. If they are not worked, pass them in proje.tatiller; the finish moves later.' : 'İş günü sayıldı. O günler çalışılmayacaksa proje.tatiller alanına ekle; bitiş daha geç çıkar.' };
   if (uyarilar.length) o.uyarilar = uyarilar;
   const sap = tahminSapmasi(p);
   if (sap.toplam) {
@@ -317,7 +322,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
       'en_riskli_isler',
       {
         title: 'Riskiest tasks',
-        description: 'Ranks the tasks that move the finish date most: sensitivity (correlation of task duration with project duration) and criticality (share of runs in which the task is on the critical path), ordered by their product. For "what drives the deadline?" or "where should we focus?".',
+        description: 'Ranks the tasks that move the finish date most: sensitivity (correlation of task duration with project duration) and criticality (share of runs in which the task is on the critical path), ordered by their product. Shared risks entered in the project are listed separately in ortakRiskler (probability, delay when it happens, average delay). For "what drives the deadline?" or "where should we focus?".',
         inputSchema: kati({ ...kaynak, adet: z.number().int().min(1).max(50).optional().describe('How many tasks (default 5)'), tur: turSema }),
         annotations: OKU,
       },
@@ -325,7 +330,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         const p = projeAl(a);
         const s = await hesapla(p, a.dil || 'tr', a.tur);
         const uyarilar = uyariMetinleri(p, a.dil || 'tr');
-        return metin({ proje: p.ad, p85: tarihli(p, s.p85), isler: riskliler(p, s, a.adet ?? 5), ...(uyarilar.length ? { uyarilar } : {}) });
+        return metin({ proje: p.ad, p85: tarihli(p, s.p85), isler: riskliler(p, s, a.adet ?? 5), ...(s.riskler ? { ortakRiskler: ortakRiskler(s) } : {}), ...(uyarilar.length ? { uyarilar } : {}) });
       }),
     );
 

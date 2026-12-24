@@ -2,7 +2,7 @@
 // Tarihler bugüne göre kurulur: demo her gün "yakında başlayacak" ya da "sürmekte olan" proje gösterir.
 // Tohum sabit olduğu için sonuçlar (iş günü cinsinden) her gün aynıdır.
 import { deterministikPlan } from './simulasyon.ts';
-import { bitisTarihi, bugun } from './takvim.ts';
+import { bitisTarihi, bugun, resmiTatilEkle } from './takvim.ts';
 import type { Is, Proje } from './tipler.ts';
 
 type Dil = 'tr' | 'en';
@@ -35,12 +35,14 @@ function pazartesi(t: string, haftaKaydir: number): string {
 
 /**
  * Planı proje başında "en olası sürelerle" yapılmış gibi kurar: plan tarihi = klasik planın bittiği gün.
+ * Depo Gebze'de: resmî tatiller örnekte girilmiş gelir (TOL-01).
  * Biten işlerin gerçek süreleri plana girmez (plan yapılırken bilinmiyordu); kayma böylece görünür.
  */
-function planla(p: Proje): Proje {
+function planla(ham: Proje): Proje {
+  const p = { ...ham, tatiller: resmiTatilEkle(ham.baslangic, ham.baslangic) };
   const { durumTarihi: _v, ...bas } = p;
   const ilkPlan = { ...bas, isler: p.isler.map(({ durum: _d, gerceklesen: _g, ...is }) => is) };
-  return { ...p, planTarihi: bitisTarihi(p.baslangic, deterministikPlan(ilkPlan).toplam) };
+  return { ...p, planTarihi: bitisTarihi(p.baslangic, deterministikPlan(ilkPlan).toplam, p.tatiller) };
 }
 
 export const ORNEK_KIMLIKLER = ['ornek-yontem', 'ornek-iade', 'ornek-panel'] as const;

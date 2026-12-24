@@ -5,7 +5,7 @@ export { enOynatan, riskSirasi, simuleEt, simuleEtAdim, sonunaKadar, determinist
 export { senaryoDene, senaryoDeneAdim, senaryoUygula } from './senaryo.ts';
 export type { Degisiklik, SenaryoSonucu } from './senaryo.ts';
 export { tahminSapmasi, kalibrasyonYorumu, KALIBRASYON_ESIGI, tamponOnerisi, kalibrasyonDegisiklikleri, HEDEF_ASMA, BUZULME } from './sapma.ts';
-export { bitisTarihi, isGunuSay, ilkIsGunu, gecenIsGunu, atlananTatil, bugun, sabitResmiTatiller } from './takvim.ts';
+export { bitisTarihi, isGunuSay, ilkIsGunu, gecenIsGunu, atlananTatil, bugun, resmiTatiller, resmiTatilEkle, sayilanResmiTatiller } from './takvim.ts';
 export type { Tatil } from './takvim.ts';
 export { csvOku, csvYaz, satirlardanProje, projedenSatirlar, sablonBasliklari, zorunluEksik, metinCoz, DosyaHatasi, basliklariEsle, sayiOku, tarihOku } from './ice-aktar.ts';
 export type { AktarmaRaporu } from './ice-aktar.ts';

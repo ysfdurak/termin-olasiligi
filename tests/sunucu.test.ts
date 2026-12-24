@@ -183,6 +183,15 @@ test('MCP: tatil, kaynak kısıtı ve ortak risk proje nesnesiyle geçer', async
   assert.equal(s.kaynakKisiti, true);
   assert.equal(s.ortakRiskler[0].gerceklesme, 1);
   assert.match(s.birim, /tatil/);
+  assert.equal(s.isGunuSayilanResmiTatiller, undefined);
+  // TOL-04: "termini en çok ne oynatıyor?" sorusunda ortak risk de söylenir
+  const enRiskli = json(await c.callTool({ name: 'en_riskli_isler', arguments: { proje, tur: 1000 } }));
+  assert.deepEqual(enRiskli.ortakRiskler, s.ortakRiskler);
+  assert.equal(enRiskli.ortakRiskler[0].ortalamaGecikmeGun, 2);
+  // TOL-01: girilmemiş resmî tatil iş günü sayıldıysa yanıt söyler
+  const { tatiller: _t, ...tatilsiz } = proje;
+  const r2: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { proje: tatilsiz, tur: 1000 } });
+  assert.deepEqual(r2.structuredContent.isGunuSayilanResmiTatiller.gunler, ['2027-01-01']);
   await c.close();
 });
 
