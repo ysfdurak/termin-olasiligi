@@ -14,7 +14,7 @@ const EN_AZ = 1024; // daha küçük dosyada sıkıştırmanın kazancı yok
 /** İstemcinin kabul ettiği en iyi kodlama: 'br', 'gzip' ya da null. "gzip;q=0" kabul etmiyor demektir. */
 export function kodlamaSec(baslik: string | string[] | undefined): 'br' | 'gzip' | null {
   const kabul = new Map(String(baslik || '').toLowerCase().split(',').map((p) => {
-    const [ad, ...ek] = p.trim().split(/\s*;\s*/);
+    const [ad, ...ek] = p.split(';').map((x) => x.trim());
     const q = ek.find((e) => e.startsWith('q='));
     return [ad, q ? Number(q.slice(2)) || 0 : 1] as const;
   }));
