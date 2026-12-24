@@ -514,6 +514,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2026-12-24 (3) | – | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (ana betik 356 → 111 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.ts`, `tests/statik.test.ts`). |
 | 2026-12-24 (2) | – | MS Project listesi alınır: tek süre "olası" sayılır, aralık kullanıcıya sorulur, bekleme süresi ve özet satırı tanınır (TOL-02, bölüm 4.10). MCP `proje_yukle` aynı dosyayı okur (`aralik`). |
 | 2026-12-24 | – | Girilmemiş resmî tatil sonuç başlığında söylenir ve tek düğmeyle çıkarılır, bayramlar Diyanet takviminden, örneklerde tatil dolu gelir (TOL-01). MCP `en_riskli_isler` ortak riskleri de döner (TOL-04). İstek sınırı IPv6'da /64 bloğuyla sayılır (`server/guvenlik.ts` › `sinirAnahtari`, `tests/sinir-anahtari.test.ts`). `tests/resmi-tatil.test.ts` |
 | 2026-12-22 | – | Bugünün tarihi ortak çatıdan gelir (Türkiye günü). |

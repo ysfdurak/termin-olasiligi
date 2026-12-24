@@ -1,10 +1,11 @@
 // HTTP katmanı: derlenmiş web arayüzünü (dist/) sunar, /mcp kapısını ve /healthz'yi açar.
 // Hesap tarayıcıda yapılır; sunucu web için yalnızca dosya sunar. Kullanıcı verisi sunucuda tutulmaz.
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CSP_UYGULAMA, GovdeHatasi, baslikYaz, govdeOku, hizSiniri, istemciIp, kaynakIzinli, sinirAnahtari } from './guvenlik.ts';
 import { HAFIF_ARACLAR, mcpIsleyici } from './mcp.ts';
+import { statikSunucu } from './statik.ts';
 
 const TUR: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -69,7 +70,8 @@ export function uygulama(ayar: Ayar) {
     res.end(JSON.stringify(govde));
   }
 
-  function dosyaGonder(res: ServerResponse, yol: string, basOnly: boolean) {
+  const statikGonder = statikSunucu();
+  function dosyaGonder(req: IncomingMessage, res: ServerResponse, yol: string) {
     const uz = extname(yol).toLowerCase();
     const html = uz === '.html';
     baslikYaz(res, {
@@ -77,10 +79,7 @@ export function uygulama(ayar: Ayar) {
       'Cache-Control': html ? 'no-cache' : yol.includes(`${sep}assets${sep}`) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
       ...(html ? { 'Content-Security-Policy': CSP_UYGULAMA } : {}),
     });
-    res.writeHead(200);
-    if (basOnly) return res.end();
-    if (ozelIndex !== null && yol === indexYolu) return res.end(ozelIndex);
-    createReadStream(yol).pipe(res);
+    statikGonder(req, res, yol, ozelIndex !== null && yol === indexYolu ? ozelIndex : readFileSync(yol));
   }
 
   return async function isle(req: IncomingMessage, res: ServerResponse) {
@@ -139,7 +138,7 @@ export function uygulama(ayar: Ayar) {
         res.writeHead(404);
         return res.end('Bulunamadı');
       }
-      return dosyaGonder(res, hedef, req.method === 'HEAD');
+      return dosyaGonder(req, res, hedef);
     } catch (e) {
       if (e instanceof GovdeHatasi) return json(res, e.durum, { hata: e.message });
       if (e instanceof URIError) return json(res, 400, { hata: 'Geçersiz adres.' });
