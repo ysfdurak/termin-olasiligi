@@ -4,14 +4,16 @@
 // doğrulama bulgusu olarak görünür.
 import { SINIR, tarihGecerli } from './ag.ts';
 import { baslikAnahtari, csvYaz as tabloYaz, IceAktarmaHatasi, metinCoz as paketMetinCoz, tabloOku } from './ice-aktarma.mjs';
+import { ARALIK_SINIRI, baglariOku, gunAdiAt, ozetBul, sureOku, VARSAYILAN_ARALIK, type Bag, type TahminAraligi } from './ms-project.ts';
 import { isGunuSay } from './takvim.ts';
-import type { Durum, Is, Proje } from './tipler.ts';
+import { BEKLEME, type Durum, type Is, type Proje } from './tipler.ts';
 
 export const METIN_SINIRI = 2_000_000; // 2 MB CSV metni
 export const SATIR_SINIRI = SINIR.is;
 
 type Alan =
-  | 'kod' | 'ad' | 'iyimser' | 'olasi' | 'kotumser' | 'onculler' | 'sorumlu' | 'kategori' | 'durum' | 'gerceklesen' | 'basladi' | 'bitti';
+  | 'kod' | 'ad' | 'iyimser' | 'olasi' | 'kotumser' | 'onculler' | 'sorumlu' | 'kategori' | 'durum' | 'gerceklesen' | 'basladi' | 'bitti'
+  | 'sure' | 'yuzde' | 'ozet' | 'duzey' | 'wbs';
 
 const ESLER: Record<Alan, string[]> = {
   kod: ['is_kodu', 'kod', 'is_kod', 'kodu', 'id', 'no', 'task_id', 'key', 'code', 'wbs'],
@@ -26,6 +28,12 @@ const ESLER: Record<Alan, string[]> = {
   gerceklesen: ['gerceklesen_gun', 'gerceklesen', 'gercek_sure', 'gercek', 'actual', 'actual_days'],
   basladi: ['baslangic', 'baslama', 'baslangic_tarihi', 'start', 'start_date', 'started'],
   bitti: ['tamamlanma', 'bitis', 'bitis_tarihi', 'tamamlanma_tarihi', 'finish', 'finish_date', 'finished', 'completed', 'done_date'],
+  // MS Project (ms-project.ts): tek süre, yüzde ve özet satırı ipuçları
+  sure: ['sure', 'duration', 'is_suresi', 'task_duration'],
+  yuzde: ['complete', 'percent_complete', 'tamamlanma_yuzdesi', 'yuzde_tamamlanma', 'yuzde_tamamlandi'],
+  ozet: ['summary_task', 'ozet_gorev', 'ozet', 'is_summary', 'summary'],
+  duzey: ['outline_level', 'anahat_duzeyi', 'duzey', 'level'],
+  wbs: ['wbs', 'outline_number', 'anahat_numarasi', 'ihl'],
 };
 
 /** Başlık metnini karşılaştırılabilir biçime getirir: "İyimser (gün)" → "iyimser_gun". */
@@ -67,8 +75,12 @@ export function metinCoz(bayt: Uint8Array): string {
 /** Bu başlıklarla proje kurulabilmesi için eksik kalan zorunlu alanlar. */
 export function zorunluEksik(basliklar: string[]): Alan[] {
   const e = basliklariEsle(basliklar);
+  if (tekSureMi(e)) return e.ad ? [] : ['ad'];
   return (['ad', 'iyimser', 'olasi', 'kotumser'] as Alan[]).filter((a) => !e[a]);
 }
+
+/** Dosyada üç tahmin yerine tek süre mi var? İyimser ya da kötümserden biri varsa tahmin uydurulmaz, eksik sütun söylenir. */
+const tekSureMi = (e: Partial<Record<Alan, string>>) => !e.iyimser && !e.kotumser && !!(e.olasi || e.sure);
 
 export function basliklariEsle(basliklar: string[]): Partial<Record<Alan, string>> {
   const sade = basliklar.map((b) => ({ ham: b, s: basligiSadelestir(b) }));
@@ -133,7 +145,7 @@ export function tarihOku(v: unknown, us = false): string | undefined {
 
 export function durumOku(v: unknown): Durum | 'iptal' {
   const s = basligiSadelestir(String(v ?? ''));
-  if (/^(bitti|tamam|tamamlandi|kapandi|done|completed|closed|finished)$/.test(s)) return 'bitti';
+  if (/^(bitti|tamam|tamamlandi|kapandi|done|complete|completed|closed|finished)$/.test(s)) return 'bitti';
   if (/^(devam|devam_ediyor|suruyor|in_progress|doing|started|active)$/.test(s)) return 'devam';
   if (/^(iptal|cancelled|canceled)$/.test(s)) return 'iptal';
   return 'bekliyor';
@@ -154,13 +166,25 @@ export interface AktarmaRaporu {
   otomatikKod: boolean;
   /** "1.000" gibi hem bin hem 1 okunabilen ilk süre. Nokta ondalık sayılır; kullanıcıya söylenir. */
   belirsizSayi?: string;
+  /** Dosyada tek süre vardı: iyimser ve kötümser bu aralıkla önerildi. */
+  aralik?: TahminAraligi;
+  /** Bekleme süreli bağ başına eklenen bekleme işi sayısı. */
+  beklemeler: number;
+  /** "Bitince başlar" olarak hesaba giren farklı bağlar (5: 3SS+1 day). */
+  farkliBaglar: string[];
+  /** İş sayılmayan özet satırları. */
+  ozetSatir: number;
+  /** Tek süreli dosyada özet satırlarını ayıracak bilgi yok. */
+  ozetBilinmiyor?: boolean;
+  /** Dosyadaki en erken başlangıç (yalnız tek süreli dosyada ve gün-ay sırası kesinse). */
+  dosyaBaslangici?: string;
 }
 
 /**
  * Satırlardan proje kurar. Zorunlu alanlar: iş adı ve üç tahmin. Kod sütunu yoksa satır sırası kod olur
  * (öncüller de satır numarasıyla yazılabilir). Fazla satır sessizce kesilmez: hata döner.
  */
-export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id: string; ad: string; baslangic: string; planTarihi?: string }): AktarmaRaporu {
+export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id: string; ad: string; baslangic: string; planTarihi?: string; dil?: 'tr' | 'en' }, aralik: TahminAraligi = VARSAYILAN_ARALIK): AktarmaRaporu {
   if (satirlar.length > SATIR_SINIRI) throw new DosyaHatasi('cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir (dosyada ${satirlar.length} satır var).`, String(SATIR_SINIRI));
   const basliklar = [...new Set(satirlar.flatMap((s) => Object.keys(s)))];
   const e = basliklariEsle(basliklar);
@@ -170,15 +194,35 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   const atlanan = { bos: 0, iptal: 0 };
   let tarihtenHesaplanan = 0;
   let belirsizSayi: string | undefined;
-  const us = ayBasta(satirlar.flatMap((s) => [e.basladi && s[e.basladi], e.bitti && s[e.bitti]]));
+  const tekSure = tekSureMi(e);
+  const sinirla = (x: number, ust: number) => (Number.isFinite(x) ? Math.min(Math.max(x, 0), ust) : 0);
+  const pay = { alt: sinirla(aralik.alt, ARALIK_SINIRI.alt), ust: sinirla(aralik.ust, ARALIK_SINIRI.ust) };
+  // Tek süreli dosyada tarihler "Mon 1/4/27" gibi gün adıyla gelir
+  if (tekSure) satirlar = satirlar.map((s) => ({ ...s, ...Object.fromEntries((['basladi', 'bitti'] as const).filter((a) => e[a]).map((a) => [e[a]!, gunAdiAt(s[e[a]!])])) }));
+  const tarihler = satirlar.flatMap((s) => [e.basladi && s[e.basladi], e.bitti && s[e.bitti]]);
+  const us = ayBasta(tarihler);
+  // Satır sırası → iş ya da özet; özet satırı ve ona verilen bağlar aşağıda alt işlere dağıtılır
+  const ozetler = tekSure ? ozetBul(satirlar.map((s) => ({ ozet: e.ozet && s[e.ozet], duzey: e.duzey && s[e.duzey], wbs: s[(e.wbs ?? (e.kod && basligiSadelestir(e.kod) === 'wbs' ? e.kod : '')) as string], ad: String(s[e.ad as string] ?? '') }))) : null;
+  const satirKod = satirlar.map((s, i) => (otomatikKod ? String(i + 1) : kirp(s[e.kod as string], 40)));
+  const kodlar = new Set(satirKod);
+  const baglar = new Map<Is, Bag[]>();
+  const satirIsi = new Map<number, Is>();
   satirlar.forEach((s, i) => {
     const al = (a: Alan) => (e[a] ? s[e[a] as string] : undefined);
     const ad = kirp(al('ad'), SINIR.adUzunluk);
-    const kod = otomatikKod ? String(i + 1) : kirp(al('kod'), 40);
-    const bos = !ad && !kod && [al('iyimser'), al('olasi'), al('kotumser')].every((x) => x === undefined || String(x).trim() === '');
+    const kod = satirKod[i];
+    const bos = !ad && (!kod || tekSure) && [al('iyimser'), al('olasi'), al('kotumser'), al('sure')].every((x) => x === undefined || String(x).trim() === '');
     if (bos) return void atlanan.bos++;
-    const durum = e.durum ? durumOku(al('durum')) : undefined;
+    let durum = e.durum ? durumOku(al('durum')) : undefined;
     if (durum === 'iptal') return void atlanan.iptal++;
+    if (ozetler?.ozet[i]) return;
+    const sure = tekSure ? sureOku(al(e.olasi ? 'olasi' : 'sure')) ?? NaN : NaN;
+    if (tekSure && e.yuzde) {
+      const y = sayiOku(String(al('yuzde') ?? '').replace('%', '')) ?? 0;
+      // Excel'de yüzde hücresi 0-1 arası sayıdır; metinde "100%" yazar
+      const oran = typeof al('yuzde') === 'number' && y <= 1 ? y * 100 : y;
+      durum = oran >= 100 ? 'bitti' : oran > 0 ? 'devam' : 'bekliyor';
+    }
     for (const a of ['iyimser', 'olasi', 'kotumser', 'gerceklesen'] as const) {
       const h = al(a);
       if (typeof h === 'string' && /^\d{1,3}\.\d{3}$/.test(h.trim())) belirsizSayi ??= h.trim();
@@ -186,21 +230,20 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
     const is: Is = {
       kod,
       ad,
-      iyimser: sayiOku(al('iyimser')) ?? NaN,
-      olasi: sayiOku(al('olasi')) ?? NaN,
-      kotumser: sayiOku(al('kotumser')) ?? NaN,
-      onculler: kirp(al('onculler'), 2000)
-        .split(/[,;\s]+/)
-        .map((x) => x.trim())
-        .filter(Boolean)
-        .slice(0, SINIR.oncul + 1),
+      iyimser: tekSure ? yuvarla(sure * (1 - pay.alt / 100)) : sayiOku(al('iyimser')) ?? NaN,
+      olasi: tekSure ? sure : sayiOku(al('olasi')) ?? NaN,
+      kotumser: tekSure ? yuvarla(sure * (1 + pay.ust / 100)) : sayiOku(al('kotumser')) ?? NaN,
+      onculler: [],
     };
+    baglar.set(is, baglariOku(kirp(al('onculler'), 2000), kodlar));
+    satirIsi.set(i, is);
     const sorumlu = kirp(al('sorumlu'), 80);
     if (sorumlu) is.sorumlu = sorumlu;
     const kategori = kirp(al('kategori'), 60);
     if (kategori) is.kategori = kategori;
     if (durum) is.durum = durum;
     let g = sayiOku(al('gerceklesen'));
+    if (tekSure && durum === 'bitti' && (g === undefined || Number.isNaN(g))) g = sureOku(al('gerceklesen')) ?? (Number.isFinite(sure) ? sure : undefined);
     if (durum === 'bitti' && g === undefined) {
       const b1 = tarihOku(al('basladi'), us);
       const b2 = tarihOku(al('bitti'), us);
@@ -216,9 +259,54 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
     }
     isler.push(is);
   });
+  const { beklemeler, farkliBaglar } = baglariYaz(isler, baglar, satirIsi, satirKod, ozetler, BEKLEME[ust.dil === 'en' ? 'en' : 'tr']);
+  if (isler.length > SATIR_SINIRI) throw new DosyaHatasi('cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir (bekleme süreleriyle ${isler.length} oldu).`, String(SATIR_SINIRI));
   const proje: Proje = { id: ust.id, ad: kirp(ust.ad, 120) || 'Yeni proje', baslangic: ust.baslangic, isler };
   if (ust.planTarihi) proje.planTarihi = ust.planTarihi;
-  return { proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod, ...(belirsizSayi ? { belirsizSayi } : {}) };
+  const baslangiclar = tekSure && e.basladi && (us || !tarihler.some((x) => typeof x === 'string' && x.includes('/'))) ? satirlar.map((s) => tarihOku(s[e.basladi!], us)).filter((x): x is string => !!x).sort() : [];
+  return {
+    proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod, ...(belirsizSayi ? { belirsizSayi } : {}),
+    beklemeler, farkliBaglar, ozetSatir: ozetler ? ozetler.ozet.filter(Boolean).length : 0,
+    ...(tekSure ? { aralik: pay } : {}), ...(tekSure && !ozetler ? { ozetBilinmiyor: true } : {}), ...(baslangiclar.length ? { dosyaBaslangici: baslangiclar[0] } : {}),
+  };
+}
+
+const yuvarla = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * Bağları işlere yazar. Araç yalnız "bitince başlar" bağını bilir; bekleme süresi araya giren sabit süreli bir iş olur, böylece
+ * hesap değişmeden doğru çıkar ve kullanıcı beklemeyi listede görüp değiştirebilir. Özet satırına verilen bağ alt işlere geçer.
+ */
+function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, Is>, satirKod: string[], ozetler: ReturnType<typeof ozetBul>, beklemeAdi: string) {
+  const farkliBaglar: string[] = [];
+  let beklemeler = 0;
+  const kodlar = new Set(isler.map((x) => x.kod));
+  const isBul = new Map(isler.map((x) => [x.kod, x]));
+  /** Özetin altındaki işler (alt özetlerinkiler dahil). */
+  const altIsler = (ozet: number) => [...satirIsi].filter(([i]) => { for (let u = ozetler!.ust[i]; u >= 0; u = ozetler!.ust[u]) if (u === ozet) return true; return false; }).map(([, is]) => is);
+  const ozetSira = new Map(ozetler ? satirKod.map((k, i) => [k, i] as const).filter(([, i]) => ozetler.ozet[i]) : []);
+  const ekle = (is: Is, liste: Bag[]) => {
+    for (const b of liste) {
+      const hedefler = ozetSira.has(b.kod) ? altIsler(ozetSira.get(b.kod)!) : null;
+      // Özetin sonu, altındaki işlerden başkasının öncülü olmayanlardır
+      const sonlar = hedefler ? hedefler.filter((x) => !hedefler.some((y) => y !== x && baglar.get(y)?.some((z) => z.kod === x.kod))) : null;
+      if (b.farkli || b.bekleme < 0 || (b.yuzde ?? 0) < 0) farkliBaglar.push(`${is.kod}: ${b.ham}`);
+      for (const kod of sonlar ? sonlar.map((x) => x.kod) : [b.kod]) {
+        const oncul = isBul.get(kod);
+        const gun = b.farkli ? 0 : yuvarla(b.yuzde !== undefined ? ((oncul?.olasi || 0) * b.yuzde) / 100 : b.bekleme);
+        if (!(gun > 0)) { if (!is.onculler.includes(kod)) is.onculler.push(kod); continue; }
+        let ara = `${kod}-${is.kod}-b`.slice(-20);
+        for (let n = 2; kodlar.has(ara); n++) ara = `b${n}-${is.kod}`.slice(0, 20);
+        kodlar.add(ara);
+        beklemeler++;
+        isler.splice(isler.indexOf(is), 0, { kod: ara, ad: `${beklemeAdi}: ${kod} → ${is.kod}`, iyimser: gun, olasi: gun, kotumser: gun, onculler: [kod], kategori: beklemeAdi });
+        is.onculler.push(ara);
+      }
+    }
+    is.onculler = is.onculler.slice(0, SINIR.oncul + 1);
+  };
+  for (const [is, liste] of baglar) ekle(is, liste);
+  return { beklemeler, farkliBaglar };
 }
 
 /**

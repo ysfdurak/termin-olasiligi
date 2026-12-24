@@ -45,6 +45,9 @@ kritik yola bakar.
 | Senaryo | Bir ya da birkaç işin tahminini değiştir; iki hesap aynı rastgele sayılarla yapılır, fark yalnız değişiklikten gelir |
 | Nasıl hesaplandı? | PERT formülü bu projenin sayılarıyla, simülasyonun ilk turu (çekilen süreler, başlama/bitiş, kritik yol), sınırlar |
 
+**MS Project:** Listeyi CSV ya da Excel olarak ver (ID, Task Name, Duration, Predecessors; varsa Outline Level). Tek süre "olası"
+sayılır, iyimser ve kötümser senin seçtiğin aralıkla önerilir; `3FS+2 days` beklemesi okunur, özet satırları iş sayılmaz.
+
 **Excel/CSV:** Zorunlu sütunlar iş adı ve üç tahmin. Türkçe ve İngilizce başlıklar tanınır. Pusula'nın
 Excel dışa aktarması da okunur (İş, Durum, Sorumlular, Başlangıç, Tamamlanma); üç tahmin sütununu
 eklemek yeter, biten işlerin gerçek süresi tarihlerden hesaplanır. Dosya tarayıcıda okunur, sunucuya

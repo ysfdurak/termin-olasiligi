@@ -9,6 +9,8 @@ export { bitisTarihi, isGunuSay, ilkIsGunu, gecenIsGunu, atlananTatil, bugun, re
 export type { Tatil } from './takvim.ts';
 export { csvOku, csvYaz, satirlardanProje, projedenSatirlar, sablonBasliklari, zorunluEksik, metinCoz, DosyaHatasi, basliklariEsle, sayiOku, tarihOku } from './ice-aktar.ts';
 export type { AktarmaRaporu } from './ice-aktar.ts';
+export { ARALIK_SINIRI, VARSAYILAN_ARALIK } from './ms-project.ts';
+export type { TahminAraligi } from './ms-project.ts';
 export { ornekProjeler, ORNEK_KIMLIKLER } from './ornekler.ts';
 export { bulguMetni } from './metin.ts';
 export { isGeriAl, isSil, kayitKodu, kodDegistir, riskGeriAl } from './duzenle.ts';

@@ -14,7 +14,7 @@
 | **Kimin için** | Proje yöneticisi ve ekip lideri (tahmin girer), yönetici (tarihe ne kadar güvenebileceğini okur), portföy ziyaretçisi (2 dakikada yöntemi görür) |
 | **Canlı adres** | https://termin.ysfdurak.com (TR/EN) · MCP: `https://termin.ysfdurak.com/mcp` |
 | **Depo** | github.com/ysfdurak/termin-olasiligi |
-| **Durum** | Sürüm 0.3.5, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 82 birim ve sunucu testi (24 Aralık 2026) |
+| **Durum** | Sürüm 0.3.5, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 88 birim ve sunucu testi (24 Aralık 2026) |
 | **Kapsam dokümanı** | Claude Docs: "Termin Olasılığı — Kapsam Dokümanı" (16 Kasım 2026) |
 
 ![Projeler ekranı](gorseller/projeler.png)
@@ -514,6 +514,8 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2026-12-24 (3) | – | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (ana betik 356 → 111 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.ts`, `tests/statik.test.ts`). |
+| 2026-12-24 (2) | – | MS Project listesi alınır: tek süre "olası" sayılır, aralık kullanıcıya sorulur, bekleme süresi ve özet satırı tanınır (TOL-02, bölüm 4.10). MCP `proje_yukle` aynı dosyayı okur (`aralik`). |
 | 2026-12-24 | – | Girilmemiş resmî tatil sonuç başlığında söylenir ve tek düğmeyle çıkarılır, bayramlar Diyanet takviminden, örneklerde tatil dolu gelir (TOL-01). MCP `en_riskli_isler` ortak riskleri de döner (TOL-04). İstek sınırı IPv6'da /64 bloğuyla sayılır (`server/guvenlik.ts` › `sinirAnahtari`, `tests/sinir-anahtari.test.ts`). `tests/resmi-tatil.test.ts` |
 | 2026-12-22 | – | Bugünün tarihi ortak çatıdan gelir (Türkiye günü). |
 | 2026-12-22 | – | CSV okuma ve yazma ortak pakette (`src/cekirdek/ice-aktarma.mjs`; kaynağı `ysfdurak.com/sablonlar/ice-aktarma`; kopya elle değişmez). Düzelen: başlığın üstünde virgüllü rapor adı olan dosyada sütunlar bulunamıyordu; "=" ile başlayan iş adı dışa aktarılıp geri alınınca başına ' ekleniyordu. "1.500" eskisi gibi uyarıyla 1,5 okunur. |
@@ -561,3 +563,15 @@ Gerçekleşen / tahmin: ortanca 1,00; on işten birinde 2,25 katın üstünde.
 - **Sonuç:** Hesap doğru, girdi dar. Dar aralıkta "%85" neredeyse yazı tura. Kalibrasyon önerisi hatanın büyük bölümünü kapatıyor (57 → 77). Kalan fark işlerin birlikte kaymasından gelir (bağımsız çekiyoruz); ortak risk girmek bunun yoludur.
 - **Yapılan:** Kötümser tahminlerin ortancası olasının 1,5 katından azsa ve biten işler bunu haklı çıkarmıyorsa `dar_aralik` uyarısı çıkar (web ve MCP).
 - **Mülakat sorusu:** "Aracın %85 diyorsa gerçekten %85 mi?" Girdiye bağlı. Dar aralıkla %57'ye kadar düştüğünü gerçek veride ölçtüm; bu yüzden araç dar aralığı söylüyor ve biten işlerden öğreniyor.
+
+### 4.10 Planı MS Project'te duran kişi (24 Aralık 2026, TOL-02)
+
+- **Sorun:** MS Project'te her işin tek süresi vardır. Dosya "Eksik zorunlu sütun: İyimser, Olası, Kötümser" diye reddediliyordu; `3FS+2 days` bağı da "böyle iş yok" oluyordu.
+- **Şimdi:** Süre "olası" sayılır, iyimser %20 kısa, kötümser %50 uzun önerilir; oranı kullanıcı önizlemede değiştirir. Aralık her zaman ekranda söylenir, çünkü uydurulmuş bir varsayımdır. İyimser ya da kötümserden biri dosyada varsa tahmin uydurulmaz, eksik sütun söylenir.
+- **Bekleme süresi (lag):** "3 bitince 2 gün bekle" bağı araya sabit 2 günlük bir "Bekleme" işi olarak girer. Hesap motoru değişmedi, kullanıcı beklemeyi listede görüp değiştirebilir.
+  - *Alternatif:* bağın üzerine gün yazmak. Daha derli toplu olurdu ama ağ çizimi, Excel şablonu, MCP ve yedek biçiminin hepsi değişirdi.
+- **Karşılığı olmayan bağlar:** Birlikte başla (SS), birlikte bit (FF), öne çekme (−1 gün) "bitince başlar" sayılır ve adıyla yazılır. Bitiş geç yönde şaşar, erken değil.
+- **Özet satırı tuzağı:** "Depo taşınması, 18 gün" altındaki işlerin toplam penceresidir. İş sayılırsa aynı süre iki kez hesaba girer ve %50 uzaması bütün projeyi oynatır. `Summary`, `Outline Level`, WBS numarası ya da ad girintisiyle ayrılır; hiçbiri yoksa ekranda söylenir. Özet satırına verilen bağ, altındaki son işlere geçer.
+- **Süre birimleri:** 1 hafta 5, 1 ay 20 iş günü, 8 saat 1 gün (MS Project'in varsayılan takvimi). `edays` geçen gündür: 7 takvim günü 5 iş günü sayılır.
+- **Kod:** `src/cekirdek/ms-project.ts`, `ice-aktar.ts` › `baglariYaz`. Test: `tests/ms-project.test.ts`. Örnek dosya elle yazıldı; gerçek MS Project çıktısıyla denenmedi.
+- **Dikkat:** 4.9'daki ölçüme göre gerçek işler tahminin 2,5 katına kadar uzuyor; +%50 gerçek oynamadan dardır. Geçmiş projen varsa kendi oranını yaz.

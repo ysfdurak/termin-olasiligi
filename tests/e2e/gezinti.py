@@ -121,6 +121,29 @@ try:
         pg.wait_for_selector('.yuzdelik b')
         kontrol('/#/p/p-' in pg.url, 'CSV projesi açıldı')
 
+        # MS Project listesi (TOL-02): tek süre, bekleme, özet satırı; aralık değişince tahmin değişir, elle yazılan tarih kalır
+        pg.goto(B + '/')
+        msp = tempfile.NamedTemporaryFile('w', suffix='.csv', delete=False, encoding='utf-8')
+        msp.write('ID,Task Name,Duration,Start,Finish,Predecessors,Outline Level\n1,Taşınma,18 days,Mon 1/4/27,Wed 1/27/27,,1\n2,Raf sökümü,10 days,Mon 1/4/27,Fri 1/15/27,,2\n'
+                  '3,Raf montajı,4 days,Wed 1/20/27,Mon 1/25/27,2FS+2 days,2\n4,Eğitim,2 days,Tue 1/26/27,Wed 1/27/27,3SS+1 day,2\n'); msp.close()
+        pg.set_input_files('input[accept=".xlsx,.csv,.txt"]', msp.name)
+        pg.wait_for_selector('.aktarma-aralik')
+        for en in (1280, 390):
+            pg.set_viewport_size({'width': en, 'height': 900})
+            pg.screenshot(path=str(CIKTI / f'ms-project-{en}.png'), full_page=True)
+            kontrol(pg.evaluate('document.documentElement.scrollWidth') <= en, f'MS Project önizlemesi {en} pikselde taşıyor')
+        pg.set_viewport_size({'width': 1280, 'height': 900})
+        metin = pg.inner_text('.aktarma')
+        kontrol('(8–10–15)' in metin, 'varsayılan aralık −%20/+%50')
+        kontrol('4: 3SS+1 day' in metin and '1 özet satırı' in metin, 'farklı bağ ve özet satırı söyleniyor')
+        pg.locator('.aktarma input[type=date]').nth(1).fill('2027-02-26')
+        pg.locator('.aktarma-aralik input').nth(1).fill('100')
+        kontrol('(8–10–20)' in pg.inner_text('.aktarma'), 'kötümser aralığı değişti')
+        kontrol(pg.locator('.aktarma input[type=date]').first.input_value() == '2027-01-04' and pg.locator('.aktarma input[type=date]').nth(1).input_value() == '2027-02-26', 'dosyadaki başlangıç alındı, yazılan plan tarihi korundu')
+        pg.click('text=Projeyi oluştur')
+        pg.wait_for_selector('.yuzdelik b')
+        kontrol('/#/p/p-' in pg.url, 'MS Project projesi açıldı')
+
         # Şablon (.xlsx) indir → geri yükle
         pg.goto(B + '/')
         with pg.expect_download() as d:
