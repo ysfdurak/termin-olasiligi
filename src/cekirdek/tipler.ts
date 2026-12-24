@@ -3,6 +3,9 @@
 // Yalnız "silinebilir" TypeScript sözdizimi kullanılır (enum, namespace, parametre özelliği yok):
 // Node bu dosyaları derlemeden çalıştırır (tip ayıklama), Vite de aynı dosyaları paketler.
 
+/** Dosyadan gelen bekleme süresinin kategorisi: süresi bilerek sabittir, "üç tahmin aynı" uyarısı verilmez. */
+export const BEKLEME = { tr: 'Bekleme', en: 'Wait' } as const;
+
 export type Durum = 'bekliyor' | 'devam' | 'bitti';
 
 /** Projedeki tek bir iş. Süreler iş günüdür. */

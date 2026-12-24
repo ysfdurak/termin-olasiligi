@@ -326,3 +326,8 @@ td.kotu { color: var(--kirmizi); font-weight: 600; }
 /* Boşluksuz uzun ad (hoyrat testi: 600 harf) kartı, tabloyu ya da düğmeyi ekrandan taşırmasın */
 .tablo td:first-child, .proje-kart, .proje-kart h3, .ozet-cumle p, .bulgular li, .ileti, .aktarma, .kucuk, .pert-ornek { overflow-wrap: anywhere; min-width: 0; }
 .ad-alani, .senaryo-satir label { min-width: 0; max-width: 100%; }
+
+/* Tek süreli dosya (MS Project): önerilen tahmin aralığı */
+.aktarma-aralik { border: 1px solid var(--cizgi, currentColor); border-radius: 8px; margin: 0.6rem 0; padding: 0.4rem 0.8rem 0.7rem; min-width: 0; }
+.aktarma-aralik legend { font-size: 0.8rem; font-weight: 600; padding: 0 0.3rem; }
+.aktarma-aralik input { min-height: 44px; width: 100%; max-width: 12rem; }

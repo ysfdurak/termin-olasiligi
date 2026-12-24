@@ -138,6 +138,11 @@ test('MCP: proje_yukle (CSV) → senaryo → güncelle; hatalar kullanıcıya a�
   const y = json(await c.callTool({ name: 'proje_yukle', arguments: { ad: 'CSV projesi', baslangic: '2027-01-04', planTarihi: '2027-02-02', csv } }));
   assert.equal(y.gecerli, true);
   assert.equal(y.proje.isler.length, 5);
+  // MS Project listesi (TOL-02): tek süre + bekleme; önerilen aralık notta söylenir
+  const m = json(await c.callTool({ name: 'proje_yukle', arguments: { ad: 'MSP', csv: 'ID,Task Name,Duration,Predecessors\n1,A,5 days,\n2,B,3 days,1FS+2 days\n', aralik: { alt: 0, ust: 100 }, dil: 'en' } }));
+  assert.equal(m.gecerli, true);
+  assert.deepEqual(m.proje.isler.map((x: any) => [x.ad, x.kotumser]), [['A', 10], ['Wait: 1 → 2', 2], ['B', 6]]);
+  assert.match(m.notlar.join(' '), /tek süre var.*%100 uzun/);
   const h: any = await c.callTool({ name: 'bitis_olasiligi', arguments: { proje: y.proje, tarih: '2027-02-12' } });
   assert.equal(h.structuredContent.hedef.gun, 30);
   assert.ok(h.structuredContent.hedef.olasilik > 0.99);

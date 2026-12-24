@@ -1,6 +1,6 @@
 // İş ağı: doğrulama, sıralama (topolojik), kritik yol.
 import { gecenIsGunu, isGunuSay } from './takvim.ts';
-import type { Bulgu, Is, Proje, Risk } from './tipler.ts';
+import { BEKLEME, type Bulgu, type Is, type Proje, type Risk } from './tipler.ts';
 
 export const SINIR = { is: 500, oncul: 30, sure: 5000, kodUzunluk: 20, adUzunluk: 120, tatil: 400, risk: 30 } as const;
 const KOD_BICIM = /^[\p{L}\p{N}._-]{1,20}$/u;
@@ -106,7 +106,8 @@ export function dogrula(p: Proje, bugunTarih?: string): Bulgu[] {
       b.push({ seviye: 'hata', kod: 'cok_buyuk', isler: [kod], deger: String(SINIR.sure) });
     } else if (!(is.iyimser <= is.olasi && is.olasi <= is.kotumser)) {
       b.push({ seviye: 'hata', kod: 'sira', isler: [kod] });
-    } else if (is.iyimser === is.kotumser) {
+    } else if (is.iyimser === is.kotumser && is.kotumser > 0 && is.kategori !== BEKLEME.tr && is.kategori !== BEKLEME.en) {
+      // Süresi sıfır olan kilometre taşı ve dosyadan gelen bekleme bilerek sabittir
       b.push({ seviye: 'uyari', kod: 'tek_nokta', isler: [kod] });
     }
     const onc = Array.isArray(is.onculler) ? is.onculler : [];

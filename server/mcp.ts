@@ -8,7 +8,7 @@ import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@model
 import { z } from 'zod';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR, bittiMi, sayilanResmiTatiller,
+  ARALIK_SINIRI, DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR, bittiMi, sayilanResmiTatiller,
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
@@ -241,26 +241,33 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
       {
         title: 'Load a project',
         description:
-          'Builds and validates a project from Excel/CSV text (first row is the header: task code, name, optimistic, most likely and pessimistic days, predecessors; Turkish and English headers and Pusula exports are recognised) or from a task list. Nothing is saved; pass the returned "proje" object to the other tools.',
+          'Builds and validates a project from Excel/CSV text (first row is the header: task code, name, optimistic, most likely and pessimistic days, predecessors; a single duration column such as an MS Project list with "5 days" and "3FS+2 days" links also works, the three estimates are then suggested from "aralik"; Turkish and English headers and Pusula exports are recognised) or from a task list. Nothing is saved; pass the returned "proje" object to the other tools.',
         inputSchema: kati({
           ad: z.string().min(1).max(120).describe('Project name'),
           baslangic: tarihSema.optional().describe('Start date; defaults to the next working day'),
           planTarihi: tarihSema.optional().describe('Promised finish date (YYYY-MM-DD), optional'),
           csv: z.string().max(200000).optional().describe('CSV/TSV text separated by ; , or tab'),
           isler: z.array(isSema).max(SINIR.is).optional().describe('Tasks as a list, instead of csv'),
+          aralik: kati({ alt: z.number().min(0).max(ARALIK_SINIRI.alt), ust: z.number().min(0).max(ARALIK_SINIRI.ust) }).optional().describe('Only for csv with a single duration column: percent shorter (alt) and longer (ust) for the optimistic and pessimistic estimates; default 20 and 50'),
           dil: kaynak.dil,
         }),
         annotations: OKU,
       },
-      sar('proje_yukle', (a: { ad: string; baslangic?: string; planTarihi?: string; csv?: string; isler?: z.infer<typeof isSema>[]; dil?: 'tr' | 'en' }) => {
+      sar('proje_yukle', (a: { ad: string; baslangic?: string; planTarihi?: string; csv?: string; isler?: z.infer<typeof isSema>[]; aralik?: { alt: number; ust: number }; dil?: 'tr' | 'en' }) => {
         if (!!a.csv === !!a.isler) throw new KullaniciHatasi('"csv" ya da "isler" alanlarından tam olarak biri verilmeli.');
         const ust = { id: 'mcp-' + a.ad.slice(0, 20).replace(/[^a-z0-9]+/gi, '-').toLowerCase(), ad: a.ad, baslangic: a.baslangic || ilkIsGunu(bugun()), planTarihi: a.planTarihi };
         let proje: Proje;
         const notlar: string[] = [];
         if (a.csv) {
-          const r = satirlardanProje(csvOku(a.csv), ust);
+          const r = satirlardanProje(csvOku(a.csv), { ...ust, dil: a.dil }, a.aralik);
           if (r.eksik.length) throw new KullaniciHatasi(`Zorunlu sütun bulunamadı: ${r.eksik.join(', ')}. Bulunan eşleşmeler: ${JSON.stringify(r.eslesen)}`);
           proje = r.proje;
+          if (!a.baslangic && r.dosyaBaslangici) proje.baslangic = r.dosyaBaslangici;
+          if (r.aralik) notlar.push(`Dosyada tek süre var: olası sayıldı, iyimser %${r.aralik.alt} kısa, kötümser %${r.aralik.ust} uzun önerildi. Bu aralık varsayımdır; kullanıcıya söyleyin.`);
+          if (r.beklemeler) notlar.push(`Bekleme süreli ${r.beklemeler} bağ, sabit süreli bekleme işi olarak eklendi.`);
+          if (r.farkliBaglar.length) notlar.push(`"Bitince başlar" sayılan farklı bağlar: ${r.farkliBaglar.slice(0, 10).join('; ')}. Bitiş olduğundan geç çıkabilir.`);
+          if (r.ozetSatir) notlar.push(`${r.ozetSatir} özet satırı iş sayılmadı.`);
+          if (r.ozetBilinmiyor) notlar.push('Özet satırlarını ayıracak sütun yok (Outline Level); varsa süreleri iki kez sayılmıştır.');
           if (r.otomatikKod) notlar.push('Kod sütunu yok; satır numarası kod olarak kullanıldı.');
           if (r.tarihtenHesaplanan) notlar.push(`${r.tarihtenHesaplanan} biten işin süresi tarihlerden hesaplandı.`);
           if (r.belirsizSayi) notlar.push(`"${r.belirsizSayi}" gibi sayılarda nokta ondalık sayıldı (1.000 = 1). Bin kastediliyorsa noktayı kaldırın.`);
