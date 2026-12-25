@@ -39,6 +39,7 @@ jobs:
           PORT=8082 node server/index.ts > ekran.log 2>&1 &
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8082/healthz && break; sleep 1; done
           python tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8082/ --ayar tests/ekran/ekran.json
+          python tests/ekran/zaman_matrisi.py --adres http://127.0.0.1:8082/ --ayar tests/ekran/ekran.json   # zaman matrisi: 38 an (ay/yıl sonu, gece yarısı, vardiya, boş dönem), aynı sunucu
       - name: Bilinen açıklar (yalnız çalışma zamanı bağımlılıkları)
         run: npm audit --omit=dev --audit-level=high
   docker:
