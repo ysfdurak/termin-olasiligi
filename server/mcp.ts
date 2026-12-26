@@ -33,7 +33,12 @@ const isSema = kati({
   iyimser: z.number().min(0).max(SINIR.sure).describe('Optimistic duration in working days (best case)'),
   olasi: z.number().min(0).max(SINIR.sure).describe('Most likely duration in working days'),
   kotumser: z.number().min(0).max(SINIR.sure).describe('Pessimistic duration in working days (worst realistic case)'),
-  onculler: z.array(z.string().max(20)).max(SINIR.oncul).optional().describe('Codes of tasks that must finish first'),
+  onculler: z.array(z.string().max(20)).max(SINIR.oncul).optional().describe('Codes of predecessor tasks. Finish-to-start (this task starts when they finish) unless baglar says otherwise'),
+  baglar: z.array(kati({
+    oncul: z.string().min(1).max(20).describe('Predecessor code; must also be listed in onculler'),
+    tur: z.enum(['FS', 'SS', 'FF', 'SF']).describe('Link type: FS finish-to-start, SS start-to-start, FF finish-to-finish, SF start-to-finish'),
+    bekleme: z.number().min(-SINIR.sure).max(SINIR.sure).describe('Lag in working days; negative is lead time'),
+  })).max(2 * SINIR.oncul).optional().describe('Link type and lag for predecessors that are not plain finish-to-start, e.g. {"oncul":"A","tur":"SS","bekleme":2}'),
   sorumlu: z.string().max(80).optional().describe('Owner of the task; with kaynakKisiti their tasks do not overlap'),
   kategori: z.string().max(60).optional().describe('Optional group label, e.g. "Design" or "Procurement"'),
   durum: z.enum(['bekliyor', 'devam', 'bitti']).optional().describe('bekliyor (not started, default), devam (in progress) or bitti (done; give gerceklesen)'),
@@ -265,7 +270,9 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
           if (!a.baslangic && r.dosyaBaslangici) proje.baslangic = r.dosyaBaslangici;
           if (r.aralik) notlar.push(`Dosyada tek süre var: olası sayıldı, iyimser %${r.aralik.alt} kısa, kötümser %${r.aralik.ust} uzun önerildi. Bu aralık varsayımdır; kullanıcıya söyleyin.`);
           if (r.beklemeler) notlar.push(`Bekleme süreli ${r.beklemeler} bağ, sabit süreli bekleme işi olarak eklendi.`);
-          if (r.farkliBaglar.length) notlar.push(`"Bitince başlar" sayılan farklı bağlar: ${r.farkliBaglar.slice(0, 10).join('; ')}. Bitiş olduğundan geç çıkabilir.`);
+          if (r.tipliBaglar) notlar.push(`${r.tipliBaglar} bağ türüyle hesaba girdi (SS, FF, SF, öne çekme); işlerin "baglar" alanında.`);
+          if (r.ozetBagi) notlar.push(`Özet satırına verilmiş ${r.ozetBagi} öncül, altındaki ${r.ozetBagiIs} işe dağıtıldı (alt iş, özetin öncülü bitmeden başlamaz).`);
+          if (r.farkliBaglar.length) notlar.push(`Yaklaşık alınan bağlar (${r.farkliBaglar.length}): ${r.farkliBaglar.slice(0, 10).join('; ')}. Türü tanınmayan ya da beklemesi okunamayan bağ "bitince başlar" sayıldı, yüzde ve geçen gün beklemesi yaklaşık çevrildi. Bitiş gerçekte olduğundan ERKEN çıkabilir; kullanıcıya söyleyin.`);
           if (r.ozetSatir) notlar.push(`${r.ozetSatir} özet satırı iş sayılmadı.`);
           if (r.ozetBilinmiyor) notlar.push('Özet satırlarını ayıracak sütun yok (Outline Level); varsa süreleri iki kez sayılmıştır.');
           if (r.otomatikKod) notlar.push('Kod sütunu yok; satır numarası kod olarak kullanıldı.');

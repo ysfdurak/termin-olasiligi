@@ -1,6 +1,6 @@
 // İş ağı: doğrulama, sıralama (topolojik), kritik yol.
 import { gecenIsGunu, isGunuSay } from './takvim.ts';
-import { BEKLEME, type Bulgu, type Is, type Proje, type Risk } from './tipler.ts';
+import { BAG_TURLERI, BEKLEME, type Bulgu, type Is, type Proje, type Risk } from './tipler.ts';
 
 export const SINIR = { is: 500, oncul: 30, sure: 5000, kodUzunluk: 20, adUzunluk: 120, tatil: 400, risk: 30 } as const;
 const KOD_BICIM = /^[\p{L}\p{N}._-]{1,20}$/u;
@@ -336,6 +336,11 @@ export interface Ag {
   kaynakSayisi: number;
   /** İşin topolojik sıradaki yeri (eşitlik bozmak için). */
   sirada: Int32Array;
+  /** Ağda "bitince başlar"dan farklı bağ var mı? Yoksa eski, yalın geçiş koşar (sonuç birebir aynı kalır). */
+  tipli: boolean;
+  /** `oncul[i]` ile aynı sırada bağ türü (0 FS, 1 SS, 2 FF, 3 SF) ve bekleme (iş günü). */
+  bagTur: Uint8Array[];
+  bagGun: Float64Array[];
 }
 
 /** `bitenUst`: veri tarihi (dahil) kadar geçen iş günü. Biten iş bundan sonra bitmiş olamaz. */
@@ -345,7 +350,32 @@ export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst 
   const { sira, tamam } = siraBul(isler);
   if (!tamam) throw new Error('Bağımlılıklar döngü içeriyor.');
   // Biten iş, bitmemiş öncülünü bekleyemez: gerçekte sıra dışı yapılmıştır. O bağ hesaba girmez (dogrula uyarır).
-  const oncul = isler.map((is) => is.onculler.map((o) => indeks.get(o)!).filter((o) => !bittiMi(is) || bittiMi(isler[o])));
+  // Aynı öncüle birden çok bağ olabilir (düz + SS gibi): her bağ `oncul` dizisinde ayrı kayıttır.
+  let tipli = false;
+  const oncul: number[][] = [];
+  const bagTur: Uint8Array[] = [];
+  const bagGun: Float64Array[] = [];
+  isler.forEach((is) => {
+    const o: number[] = [];
+    const t: number[] = [];
+    const g: number[] = [];
+    for (const kod of is.onculler) {
+      const j = indeks.get(kod)!;
+      if (bittiMi(is) && !bittiMi(isler[j])) continue;
+      const kayitlar = Array.isArray(is.baglar) ? is.baglar.filter((b) => b && b.oncul === kod) : [];
+      if (!kayitlar.length) { o.push(j); t.push(0); g.push(0); continue; }
+      for (const b of kayitlar) {
+        // Güven sınırı: tanınmayan tür "bitince başlar", sayı olmayan bekleme 0 sayılır
+        const tur = Math.max(0, BAG_TURLERI.indexOf(b.tur));
+        const gun = Number.isFinite(b.bekleme) ? Math.min(Math.max(b.bekleme, -SINIR.sure), SINIR.sure) : 0;
+        if (tur !== 0 || gun !== 0) tipli = true;
+        o.push(j); t.push(tur); g.push(gun);
+      }
+    }
+    oncul.push(o);
+    bagTur.push(Uint8Array.from(t));
+    bagGun.push(Float64Array.from(g));
+  });
   const ardil: number[][] = isler.map(() => []);
   oncul.forEach((l, i) => l.forEach((o) => ardil[o].push(i)));
   const a = new Float64Array(n);
@@ -379,7 +409,7 @@ export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst 
   }
   const sirada = new Int32Array(n);
   sira.forEach((i, k) => (sirada[i] = k));
-  return { n, kod: isler.map((x) => x.kod), ad: isler.map((x) => x.ad), sira, oncul, ardil, a, m, b, sabit, basAlt, bitAlt, bitUst, kaynak, kaynakSayisi: kaynakNo.size, sirada };
+  return { n, kod: isler.map((x) => x.kod), ad: isler.map((x) => x.ad), sira, oncul, ardil, a, m, b, sabit, basAlt, bitAlt, bitUst, kaynak, kaynakSayisi: kaynakNo.size, sirada, tipli, bagTur, bagGun };
 }
 
 /** Kaynak kısıtlı geçiş için her turda yeniden kullanılan diziler (döngüde bellek ayırmamak için). */
@@ -423,7 +453,15 @@ export function gecisKaynakli(ag: Ag, sure: Float64Array, es: Float64Array, ef: 
   const lf0 = t.lf0;
   const es0 = t.es0;
   const sr = ag.sirada;
-  L.sort((x, y) => lf0[x] - lf0[y] || es0[x] - es0[y] || sr[x] - sr[y]);
+  if (ag.tipli) {
+    // SS/FF/SF bağında öncülün LF'si ardılınkinden büyük olabilir: öncelik öncüle taşınır ve eşitlikte topolojik sıra
+    // kullanılır ki yerleştirme sırası bağlara uysun (ardıl, başlangıcı henüz hesaplanmamış öncülü okumasın).
+    for (let k = ag.n - 1; k >= 0; k--) {
+      const i = ag.sira[k];
+      for (const o of ag.oncul[i]) if (lf0[i] < lf0[o]) lf0[o] = lf0[i];
+    }
+    L.sort((x, y) => lf0[x] - lf0[y] || sr[x] - sr[y]);
+  } else L.sort((x, y) => lf0[x] - lf0[y] || es0[x] - es0[y] || sr[x] - sr[y]);
   t.serbest.fill(0);
   t.sonIs.fill(-1);
   t.onceki.fill(-1);
@@ -432,7 +470,8 @@ export function gecisKaynakli(ag: Ag, sure: Float64Array, es: Float64Array, ef: 
   for (let k = 0; k < ag.n; k++) {
     const i = L[k];
     let bas = ag.basAlt[i];
-    for (const o of ag.oncul[i]) if (ef[o] > bas) bas = ef[o];
+    if (ag.tipli) bas = onculSiniri(ag, i, sure[i], es, ef);
+    else for (const o of ag.oncul[i]) if (ef[o] > bas) bas = ef[o];
     const r = ag.kaynak[i];
     if (r >= 0) {
       if (t.serbest[r] > bas) bas = t.serbest[r];
@@ -447,6 +486,20 @@ export function gecisKaynakli(ag: Ag, sure: Float64Array, es: Float64Array, ef: 
       t.sonIs[r] = i;
     }
     if (ef[i] > toplam) toplam = ef[i];
+  }
+  if (ag.tipli) {
+    lf.fill(toplam);
+    for (let k = ag.n - 1; k >= 0; k--) {
+      const i = L[k];
+      const s2 = t.sonraki[i];
+      if (s2 >= 0) {
+        const ls = lf[s2] - (ef[s2] - es[s2]);
+        if (ls < lf[i]) lf[i] = ls;
+      }
+      kritik[i] = lf[i] - ef[i] <= 1e-9 * (1 + toplam) ? 1 : 0;
+      geriIt(ag, i, es, ef, lf);
+    }
+    return toplam;
   }
   for (let k = ag.n - 1; k >= 0; k--) {
     const i = L[k];
@@ -467,10 +520,69 @@ export function gecisKaynakli(ag: Ag, sure: Float64Array, es: Float64Array, ef: 
 }
 
 /**
+ * İşin en erken başlangıcı: veri tarihi sınırı ve her bağın kısıtı (bağ türleri tipler.ts › IsBagi).
+ * FF ve SF işin BİTİŞİNİ bağlar; başlangıç, bitiş eksi işin o turdaki süresidir.
+ */
+export function onculSiniri(ag: Ag, i: number, sure: number, es: Float64Array, ef: Float64Array): number {
+  let bas = ag.basAlt[i];
+  const o = ag.oncul[i];
+  const t = ag.bagTur[i];
+  const g = ag.bagGun[i];
+  for (let k = 0; k < o.length; k++) {
+    const j = o[k];
+    const x = (t[k] === 0 || t[k] === 2 ? ef[j] : es[j]) + g[k] - (t[k] >= 2 ? sure : 0);
+    if (x > bas) bas = x;
+  }
+  return bas;
+}
+
+/** Bağ bu işin başlangıcını (ya da bitişini) belirliyor mu? Kritik yol çizimi için. */
+function surukler(ag: Ag, i: number, k: number, es: Float64Array, ef: Float64Array): boolean {
+  const j = ag.oncul[i][k];
+  const t = ag.bagTur[i][k];
+  const x = (t === 0 || t === 2 ? ef[j] : es[j]) + ag.bagGun[i][k];
+  const hedef = t >= 2 ? ef[i] : es[i];
+  return Math.abs(x - hedef) <= 1e-9 * (1 + Math.abs(ef[i]));
+}
+
+/** Geri geçişin bir adımı: işin en geç bitişinden öncüllerinin en geç bitişine. */
+function geriIt(ag: Ag, i: number, es: Float64Array, ef: Float64Array, lf: Float64Array): void {
+  const o = ag.oncul[i];
+  const t = ag.bagTur[i];
+  const g = ag.bagGun[i];
+  const ls = lf[i] - (ef[i] - es[i]);
+  for (let k = 0; k < o.length; k++) {
+    const j = o[k];
+    // SS ve SF öncülün BAŞLANGICINI bağlar: en geç bitişi, en geç başlangıcı artı kendi süresidir
+    const c = (t[k] >= 2 ? lf[i] : ls) - g[k] + (t[k] === 1 || t[k] === 3 ? ef[j] - es[j] : 0);
+    if (c < lf[j]) lf[j] = c;
+  }
+}
+
+/** Bağ türlü ağda ileri ve geri geçiş (gecis ile aynı sözleşme). */
+function gecisTipli(ag: Ag, sure: Float64Array, es: Float64Array, ef: Float64Array, lf: Float64Array, kritik: Uint8Array): number {
+  let toplam = 0;
+  for (const i of ag.sira) {
+    const bas = onculSiniri(ag, i, sure[i], es, ef);
+    es[i] = bas;
+    ef[i] = Math.min(Math.max(bas + sure[i], ag.bitAlt[i]), ag.bitUst[i]);
+    if (ef[i] > toplam) toplam = ef[i];
+  }
+  lf.fill(toplam);
+  for (let k = ag.sira.length - 1; k >= 0; k--) {
+    const i = ag.sira[k];
+    kritik[i] = lf[i] - ef[i] <= 1e-9 * (1 + toplam) ? 1 : 0;
+    geriIt(ag, i, es, ef, lf);
+  }
+  return toplam;
+}
+
+/**
  * Verilen sürelerle ileri ve geri geçiş. es/ef: en erken başlangıç/bitiş.
  * Kritik işler (bolluk ≈ 0) `kritik` dizisinde 1 olur. Proje süresini döner.
  */
 export function gecis(ag: Ag, sure: Float64Array, es: Float64Array, ef: Float64Array, lf: Float64Array, kritik: Uint8Array): number {
+  if (ag.tipli) return gecisTipli(ag, sure, es, ef, lf, kritik);
   let toplam = 0;
   for (const i of ag.sira) {
     let bas = ag.basAlt[i];
@@ -509,7 +621,9 @@ export function kritikYol(ag: Ag, ef: Float64Array, kritik: Uint8Array, es: Floa
     const bas = es[i];
     const esik = 1e-9 * (1 + ef[i]);
     let sonraki = -1;
-    for (const o of ag.oncul[i]) if (kritik[o] && Math.abs(ef[o] - bas) <= esik) sonraki = o;
+    if (ag.tipli) {
+      for (let k = 0; k < ag.oncul[i].length; k++) if (kritik[ag.oncul[i][k]] && surukler(ag, i, k, es, ef)) sonraki = ag.oncul[i][k];
+    } else for (const o of ag.oncul[i]) if (kritik[o] && Math.abs(ef[o] - bas) <= esik) sonraki = o;
     if (sonraki < 0 && t) {
       const o = t.onceki[i];
       if (o >= 0 && kritik[o] && Math.abs(ef[o] - bas) <= esik) sonraki = o;

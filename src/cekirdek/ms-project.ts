@@ -1,6 +1,7 @@
 // MS Project dışa aktarmasını okuma (TOL-02): "5 days" süreleri, "3FS+2 days" bağlantıları, özet satırları.
 // MS Project'te her işin tek süresi vardır; üç tahmin ondan önerilir ve kullanıcıya aralığı söylenir (ice-aktar.ts).
 import { baslikAnahtari } from './ice-aktarma.mjs';
+import { BAG_TURLERI, type BagTuru, type IsBagi } from './tipler.ts';
 
 /** Tek süreden üç tahmin: yüzde kaç kısa, yüzde kaç uzun. Kullanıcı değiştirir; varsayılan başlangıç önerisidir. */
 export interface TahminAraligi {
@@ -44,8 +45,12 @@ export interface Bag {
   /** İş günü; öncülün süresinin yüzdesiyse `yuzde`. */
   bekleme: number;
   yuzde?: number;
-  /** Bağ türü okunamadı ya da "bitince başlar" değil: olduğu gibi kullanıcıya gösterilir. */
+  /** FS (bitince başlar), SS, FF, SF. Tür yazılmamışsa ya da tanınmıyorsa FS. */
+  tur: BagTuru;
+  /** Bağ türü tanınmadı ya da bekleme süresi okunamadı: "bitince başlar" sayılır, kullanıcıya adıyla söylenir. */
   farkli?: boolean;
+  /** Bekleme yaklaşık çevrildi: geçen gün (edays; 7 takvim günü 5 iş günü sayılır) ya da öncülün süresinin yüzdesi. */
+  yaklasik?: boolean;
   ham: string;
 }
 
@@ -56,18 +61,21 @@ export interface Bag {
 export function baglariOku(hucre: string, kodlar: Set<string>): Bag[] {
   const parcalar = hucre.split(hucre.includes(';') ? ';' : ',').map((x) => x.trim()).filter(Boolean);
   return parcalar.flatMap((ham): Bag[] => {
-    if (kodlar.has(ham)) return [{ kod: ham, bekleme: 0, ham }];
+    if (kodlar.has(ham)) return [{ kod: ham, bekleme: 0, tur: 'FS', ham }];
     const m = ham.match(/^([\p{L}\p{N}._-]+?)\s*(\p{Lu}{2})?\s*(?:([+-])\s*(\d+(?:[.,]\d+)?)\s*(%|\p{L}*)\.?\??)?$/u);
     if (m && kodlar.has(m[1]) && (m[2] || m[3])) {
       const isaret = m[3] === '-' ? -1 : 1;
       const yuzde = m[5] === '%' ? isaret * Number(m[4].replace(',', '.')) : undefined;
       const sure = m[3] && yuzde === undefined ? sureOku(`${m[4]} ${m[5]}`) : 0;
-      const bag: Bag = { kod: m[1], bekleme: Number.isFinite(sure) ? isaret * (sure as number) : 0, ham };
+      const tanindi = !m[2] || (BAG_TURLERI as readonly string[]).includes(m[2]);
+      const bag: Bag = { kod: m[1], bekleme: Number.isFinite(sure) ? isaret * (sure as number) : 0, tur: m[2] && tanindi ? (m[2] as BagTuru) : 'FS', ham };
       if (yuzde !== undefined) bag.yuzde = yuzde;
-      if ((m[2] && m[2] !== 'FS') || !Number.isFinite(sure)) bag.farkli = true;
+      if (!tanindi || !Number.isFinite(sure)) bag.farkli = true;
+      // "5 edays": geçen (takvim) gün iş gününe 5/7 oranıyla çevrilir; hafta sonuna denk gelişe göre gerçek değer oynar
+      if (yuzde !== undefined || (m[3] && Number.isFinite(sure) && /^e/i.test(m[5]) && Number.isFinite(sureOku(`1 ${m[5].slice(1)}`)))) bag.yaklasik = true;
       return [bag];
     }
-    return ham.split(/[,;\s]+/).filter(Boolean).map((kod) => ({ kod, bekleme: 0, ham: kod }));
+    return ham.split(/[,;\s]+/).filter(Boolean).map((kod): Bag => ({ kod, bekleme: 0, tur: 'FS', ham: kod }));
   });
 }
 
@@ -102,4 +110,42 @@ export function ozetBul(satirlar: { ozet?: unknown; duzey?: unknown; wbs?: unkno
 export function gunAdiAt(v: unknown): unknown {
   if (typeof v !== 'string') return v;
   return v.trim().replace(/^\p{L}+\.?,?\s+(?=\d)/u, '').replace(/^(\d{1,2}[./]\d{1,2}[./])(\d{2})(?=\D|$)/, '$120$2');
+}
+
+/**
+ * İşe bir bağ ekler. Düz "bitince başlar" bağı yalnız `onculler`e yazılır; türü ya da beklemesi olan bağ `baglar`a da.
+ * Aynı öncüle hem düz hem türlü bağ varsa düz olan da kayda geçer (yoksa hesapta kaybolurdu).
+ */
+export function bagEkle(is: { onculler: string[]; baglar?: IsBagi[] }, kod: string, tur: BagTuru = 'FS', bekleme = 0): void {
+  const var_ = is.onculler.includes(kod);
+  const kayitli = (is.baglar ?? []).filter((b) => b.oncul === kod);
+  const ayni = (b: IsBagi) => b.tur === tur && b.bekleme === bekleme;
+  if (tur === 'FS' && bekleme === 0) {
+    if (!var_) is.onculler.push(kod);
+    else if (kayitli.length && !kayitli.some(ayni)) is.baglar!.push({ oncul: kod, tur, bekleme });
+    return;
+  }
+  if (kayitli.some(ayni)) return;
+  if (var_ && !kayitli.length) (is.baglar ??= []).push({ oncul: kod, tur: 'FS', bekleme: 0 });
+  if (!var_) is.onculler.push(kod);
+  (is.baglar ??= []).push({ oncul: kod, tur, bekleme });
+}
+
+/** İşin öncülleri, bağ türüyle: ["A", "B SS+2" yerine "BSS+2", "CFS-1"]. Dışa aktarma ve İşler tablosu bunu yazar; `baglariOku` geri okur. */
+export function onculMetni(is: { onculler: string[]; baglar?: IsBagi[] }): string[] {
+  return is.onculler.flatMap((kod) => {
+    const kayitli = (is.baglar ?? []).filter((b) => b && b.oncul === kod);
+    if (!kayitli.length) return [kod];
+    return kayitli.map((b) => (b.tur === 'FS' && !b.bekleme ? kod : `${kod}${b.tur}${b.bekleme > 0 ? '+' : ''}${b.bekleme || ''}`));
+  });
+}
+
+/** İşler tablosuna yazılan öncül metni → öncüller ve bağ türleri ("A, B SS+2, C FS-1"). Yüzde bekleme öncülün olası süresinden hesaplanır. */
+export function onculleriOku(metin: string, isler: { kod: string; olasi: number }[]): { onculler: string[]; baglar: IsBagi[] } {
+  const is = { onculler: [] as string[], baglar: [] as IsBagi[] };
+  for (const b of baglariOku(metin, new Set(isler.map((x) => x.kod)))) {
+    const gun = b.yuzde !== undefined ? ((isler.find((x) => x.kod === b.kod)?.olasi || 0) * b.yuzde) / 100 : b.bekleme;
+    bagEkle(is, b.kod, b.tur, yuvarla(gun) || 0);
+  }
+  return is;
 }

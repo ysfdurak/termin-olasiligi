@@ -2,6 +2,7 @@
 // Kayıt ve yedek dosyası güven sınırıdır: şema, tür ve uzunluk denetimi yapılır; etkin HTML içeren yedek reddedilir.
 // (Ekrana yazarken React zaten kaçışlar; bu denetim kötü niyetli yedeğin kayda hiç girmemesi için.)
 import { SINIR, tarihGecerli } from '../cekirdek/ag.ts';
+import { BAG_TURLERI } from '../cekirdek/tipler.ts';
 import { DosyaHatasi } from '../cekirdek/ice-aktar.ts';
 import { trGunu } from '../cekirdek/ortak-zaman.mjs';
 
@@ -49,6 +50,12 @@ export function projeTemizle(p, yeniKimlik) {
       kotumser: sayiMi(is?.kotumser),
       onculler: Array.isArray(is?.onculler) ? is.onculler.slice(0, SINIR.oncul + 1).map((o) => metin(o, 20)) : [],
     };
+    // Bağ türleri (SS, FF, SF, öne çekme): bozuk kayıt atılır, öncül "bitince başlar" kalır
+    const baglar = (Array.isArray(is?.baglar) ? is.baglar : [])
+      .filter((b) => b && BAG_TURLERI.includes(b.tur) && typeof b.bekleme === 'number' && Number.isFinite(b.bekleme))
+      .slice(0, 2 * (SINIR.oncul + 1))
+      .map((b) => ({ oncul: metin(b.oncul, 20), tur: b.tur, bekleme: Math.min(Math.max(b.bekleme, -SINIR.sure), SINIR.sure) }));
+    if (baglar.length) t.baglar = baglar;
     if (is?.sorumlu) t.sorumlu = metin(is.sorumlu, 80);
     if (is?.kategori) t.kategori = metin(is.kategori, 60);
     if (['bekliyor', 'devam', 'bitti'].includes(is?.durum)) t.durum = is.durum;

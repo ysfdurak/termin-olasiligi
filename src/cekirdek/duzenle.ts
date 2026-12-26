@@ -62,10 +62,14 @@ export function riskGeriAl(p: Proje, risk: Risk, sira: number): Proje {
   return { ...p, riskler };
 }
 
+/** Bağ türü kayıtlarındaki öncül kodunu yeniler (kayıt yoksa alan eklenmez). */
+const baglarKodu = (is: Is, eski: string, yeni: string): Partial<Is> =>
+  is.baglar?.some((b) => b.oncul === eski) ? { baglar: is.baglar.map((b) => (b.oncul === eski ? { ...b, oncul: yeni } : b)) } : {};
+
 /** Silmeden sonra bir işin kodu değiştiyse kayıttaki bağ da yeni kodu göstersin. */
 export function kayitKodu(k: IsKaydi, eski: string, yeni: string): IsKaydi {
   const c = (x: string) => (x === eski ? yeni : x);
-  return { ...k, is: { ...k.is, onculler: k.is.onculler.map(c) }, baglar: k.baglar.map((b) => ({ kod: c(b.kod), eklenen: b.eklenen.map(c) })) };
+  return { ...k, is: { ...k.is, onculler: k.is.onculler.map(c), ...baglarKodu(k.is, eski, yeni) }, baglar: k.baglar.map((b) => ({ kod: c(b.kod), eklenen: b.eklenen.map(c) })) };
 }
 
 /**
@@ -77,5 +81,5 @@ export function kodDegistir(isler: Is[], i: number, eski: string): Is[] | null {
   const baska = (k: string) => isler.some((is, j) => j !== i && is.kod === k);
   if (!KOD.test(yeni ?? '') || baska(yeni)) return null;
   if (yeni === eski || baska(eski)) return isler;
-  return isler.map((is, j) => (j === i ? is : { ...is, onculler: is.onculler.map((o) => (o === eski ? yeni : o)) }));
+  return isler.map((is, j) => (j === i ? is : { ...is, onculler: is.onculler.map((o) => (o === eski ? yeni : o)), ...baglarKodu(is, eski, yeni) }));
 }

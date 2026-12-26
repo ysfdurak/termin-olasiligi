@@ -235,7 +235,9 @@ function AktarmaOnizleme({ r, vazgec, tamam, degis, aralikDegis }) {
       )}
       {r.beklemeler > 0 && <p className="kucuk">{t('aktarma_bekleme', { n: r.beklemeler })}</p>}
       {r.farkliBaglar.length > 0 && <p className="uyari-metin kucuk">{t('aktarma_bag', { n: r.farkliBaglar.length, s: r.farkliBaglar.slice(0, 5).join(' · ') + (r.farkliBaglar.length > 5 ? ' …' : '') })}</p>}
+      {r.tipliBaglar > 0 && <p className="kucuk">{t('aktarma_tipli', { n: r.tipliBaglar })}</p>}
       {r.ozetSatir > 0 && <p className="kucuk">{t('aktarma_ozet', { n: r.ozetSatir })}</p>}
+      {r.ozetBagi > 0 && <p className="kucuk">{t('aktarma_ozet_bagi', { n: r.ozetBagi, m: r.ozetBagiIs })}</p>}
       {r.ozetBilinmiyor && <p className="uyari-metin kucuk">{t('aktarma_ozet_yok')}</p>}
       {!r.eksik.length && (
         <p className="kucuk soluk">

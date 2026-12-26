@@ -135,7 +135,8 @@ try:
         pg.set_viewport_size({'width': 1280, 'height': 900})
         metin = pg.inner_text('.aktarma')
         kontrol('(8–10–15)' in metin, 'varsayılan aralık −%20/+%50')
-        kontrol('4: 3SS+1 day' in metin and '1 özet satırı' in metin, 'farklı bağ ve özet satırı söyleniyor')
+        # 27 Aralık 2026 (risk-hesap-02): SS bağı türüyle hesaba girer; "yaklaşık alındı" uyarısında adı geçmez
+        kontrol('1 bağ türüyle hesaba girdi' in metin and '4: 3SS+1 day' not in metin and '1 özet satırı' in metin, 'bağ türü ve özet satırı söyleniyor')
         pg.locator('.aktarma input[type=date]').nth(1).fill('2027-02-26')
         pg.locator('.aktarma-aralik input').nth(1).fill('100')
         kontrol('(8–10–20)' in pg.inner_text('.aktarma'), 'kötümser aralığı değişti')
