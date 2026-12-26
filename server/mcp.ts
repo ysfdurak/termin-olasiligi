@@ -216,7 +216,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
 
   function sunucuKur() {
     const s = new McpServer(
-      { name: 'termin-olasiligi', version: '0.3.5' },
+      { name: 'termin-olasiligi', version: '0.4.0' },
       {
         instructions:
           'Termin gives the finish date of a project as a probability, using Monte Carlo simulation. Durations are working days (weekends excluded). ' +

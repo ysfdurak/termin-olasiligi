@@ -14,7 +14,7 @@
 | **Kimin için** | Proje yöneticisi ve ekip lideri (tahmin girer), yönetici (tarihe ne kadar güvenebileceğini okur), portföy ziyaretçisi (2 dakikada yöntemi görür) |
 | **Canlı adres** | https://termin.ysfdurak.com (TR/EN) · MCP: `https://termin.ysfdurak.com/mcp` |
 | **Depo** | github.com/ysfdurak/termin-olasiligi |
-| **Durum** | Sürüm 0.3.5, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 88 birim ve sunucu testi (24 Aralık 2026) |
+| **Durum** | Sürüm 0.4.0, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 88 birim ve sunucu testi (24 Aralık 2026) |
 | **Kapsam dokümanı** | Claude Docs: "Termin Olasılığı — Kapsam Dokümanı" (16 Kasım 2026) |
 
 ![Projeler ekranı](gorseller/projeler.png)
