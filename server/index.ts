@@ -3,9 +3,14 @@
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { uygulama } from './uygulama.ts';
+import { saatDilimiKur } from '../src/cekirdek/saat-dilimi.mjs';
 import { mcpAcikMi } from './ayar.ts';
 
 const ortam = process.env;
+if (!saatDilimiKur(ortam.TERMIN_SAAT_DILIMI)) {
+  console.error(`TERMIN_SAAT_DILIMI tanınmadı: ${ortam.TERMIN_SAAT_DILIMI}. Kıta/Şehir biçiminde yazın, ör. Europe/London.`);
+  process.exit(1);
+}
 const port = Number(ortam.PORT || 8080);
 const isle = uygulama({
   dist: resolve(ortam.DIST || 'dist'),

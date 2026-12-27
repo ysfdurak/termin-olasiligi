@@ -3,7 +3,7 @@
 // (Ekrana yazarken React zaten kaçışlar; bu denetim kötü niyetli yedeğin kayda hiç girmemesi için.)
 import { SINIR, tarihGecerli } from '../cekirdek/ag.ts';
 import { DosyaHatasi } from '../cekirdek/ice-aktar.ts';
-import { trGunu } from '../cekirdek/ortak-zaman.mjs';
+import { bugun } from '../cekirdek/takvim.ts';
 
 const ANAHTAR = 'termin.v1';
 export const YEDEK_SINIRI = 2 * 1024 * 1024;
@@ -58,7 +58,7 @@ export function projeTemizle(p, yeniKimlik) {
   const temiz = {
     id,
     ad: metin(p.ad, 120) || 'Proje',
-    baslangic: tarihGecerli(String(p.baslangic)) ? String(p.baslangic) : trGunu(),
+    baslangic: tarihGecerli(String(p.baslangic)) ? String(p.baslangic) : bugun(),
     isler,
   };
   if (p.planTarihi && tarihGecerli(String(p.planTarihi))) temiz.planTarihi = String(p.planTarihi);
