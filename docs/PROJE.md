@@ -158,6 +158,15 @@ TypeScript'te ayrı yazıldı ve aynı sonuçları vermek zorunda (`tests/cekird
 
 İki bağımsız uygulama aynı sayıyı veriyorsa ikisinde aynı hatanın olma ihtimali düşüktür.
 
+**Ders kitabı örneği (28 Aralık 2026).** Milwaukee Paper projesinde (8 iş) yayımlanan sonuç kritik yol A-C-E-G-H, 15 hafta,
+varyans 3,11. Klasik hesabımız aynı. Monte Carlo 16 haftayı %69 veriyor, klasik yöntem %71: fark, klasik yöntemin görmediği
+paralel koldan geliyor. Kanıt: `tests/kaynak-ornegi.test.ts`.
+
+**İşler birlikte kayarsa.** GAO Schedule Assessment Guide (GAO-16-89G, s. 115–119) iş süreleri arasındaki bağın hesaba
+katılmasını ister; kendi örneğinde %80 tarihi bir iş haftası (4 Mart → 9 Mart) kayar, %50 neredeyse aynı kalır. Bizde süreler
+bağımsız çekilir. Aynı örnekte 0,3–0,6 düzeyinde bir bağ olsaydı "%85" dediğimiz süre gerçekte %79–75 tutardı. Bugünkü yolu
+ortak risk girmektir (§4.7).
+
 ---
 
 ### 4.7 V2: kaynak kısıtı, tatil takvimi ve ortak risk (30 Kasım 2026)
