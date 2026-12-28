@@ -23,12 +23,12 @@
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "fflate": "^0.8.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4",
+    "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4"
   },
   "engines": {
