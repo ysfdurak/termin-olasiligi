@@ -2,7 +2,7 @@
 // Tarihler YYYY-MM-DD metnidir ve UTC gece yarısı olarak işlenir; saat dilimi kayması olmaz.
 // Tatil listesi isteğe bağlıdır: verilmezse yalnız hafta sonu atlanır (V1 davranışı).
 
-import { trGunu } from './ortak-zaman.mjs';
+import { kurulumGunu } from './saat-dilimi.mjs';
 
 const GUN = 86400000;
 
@@ -126,7 +126,7 @@ export function resmiTatilEkle(baslangic: string, bitis: string, tatiller?: Tati
   return [...new Set([...(kume(tatiller) ?? []), ...resmi])].sort();
 }
 
-/** Bugünün tarihi (Türkiye saati), YYYY-MM-DD. */
+/** Bugünün tarihi, YYYY-MM-DD: sunucuda kurumun saat dilimi (TERMIN_SAAT_DILIMI, boşsa Türkiye), sayfada kişinin cihazı. */
 export function bugun(): string {
-  return trGunu();
+  return kurulumGunu();
 }
