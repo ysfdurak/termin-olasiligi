@@ -14,7 +14,7 @@
 | **Kimin için** | Proje yöneticisi ve ekip lideri (tahmin girer), yönetici (tarihe ne kadar güvenebileceğini okur), portföy ziyaretçisi (2 dakikada yöntemi görür) |
 | **Canlı adres** | https://termin.ysfdurak.com (TR/EN) · MCP: `https://termin.ysfdurak.com/mcp` |
 | **Depo** | github.com/ysfdurak/termin-olasiligi |
-| **Durum** | Sürüm 0.4.0, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 88 birim ve sunucu testi (24 Aralık 2026) |
+| **Durum** | Sürüm 0.5.0, canlıda (DURUM.md). Çekirdek, web, MCP + MCP App; V2 kaynak kısıtı, tatil ve ortak risk; 88 birim ve sunucu testi (24 Aralık 2026) |
 | **Kapsam dokümanı** | Claude Docs: "Termin Olasılığı — Kapsam Dokümanı" (16 Kasım 2026) |
 
 ![Projeler ekranı](gorseller/projeler.png)
@@ -514,6 +514,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2026-12-28 | 0.5.0 | Özet satırı öncülken içindeki SS/FF/SF bağlı işler bitişi erkene çekmiyor; bitmiş işten sonraki bekleme veri tarihinden yeniden sayılmıyor. Aynı plan başka tarih verebilir: örnek dosyalardan biri 5 gün uzadı, biri 104 gün kısaldı; ikisi de elle izlenen yolla aynı. |
 | 2026-12-24 (3) | – | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (ana betik 356 → 111 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.ts`, `tests/statik.test.ts`). |
 | 2026-12-24 (2) | – | MS Project listesi alınır: tek süre "olası" sayılır, aralık kullanıcıya sorulur, bekleme süresi ve özet satırı tanınır (TOL-02, bölüm 4.10). MCP `proje_yukle` aynı dosyayı okur (`aralik`). |
 | 2026-12-24 | – | Girilmemiş resmî tatil sonuç başlığında söylenir ve tek düğmeyle çıkarılır, bayramlar Diyanet takviminden, örneklerde tatil dolu gelir (TOL-01). MCP `en_riskli_isler` ortak riskleri de döner (TOL-04). İstek sınırı IPv6'da /64 bloğuyla sayılır (`server/guvenlik.ts` › `sinirAnahtari`, `tests/sinir-anahtari.test.ts`). `tests/resmi-tatil.test.ts` |
