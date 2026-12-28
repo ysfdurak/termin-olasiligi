@@ -6,6 +6,9 @@
 /** Dosyadan gelen bekleme süresinin kategorisi: süresi bilerek sabittir, "üç tahmin aynı" uyarısı verilmez. */
 export const BEKLEME = { tr: 'Bekleme', en: 'Wait' } as const;
 
+/** 30'dan çok uçlu özetin araya giren sıfır süreli "Faz (bitiş)" / "Faz (başlangıç)" satırının kategorisi. */
+export const OZET_UCU = { tr: 'Özet ucu', en: 'Summary point' } as const;
+
 export type Durum = 'bekliyor' | 'devam' | 'bitti';
 
 /** Bağ türü (MS Project yazımı): FS bitince başlar, SS birlikte başlar, FF birlikte biter, SF başlayınca biter. */

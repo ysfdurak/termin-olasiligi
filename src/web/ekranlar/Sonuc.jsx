@@ -11,7 +11,7 @@ import {
   sablonBasliklari,
   projedenSatirlar,
 } from "../../cekirdek/ice-aktar.ts";
-import { bittiMi, SINIR } from "../../cekirdek/ag.ts";
+import { hepsiBitti as projeBitti, SINIR } from "../../cekirdek/ag.ts";
 import { klasikFark } from "../../cekirdek/klasik.ts";
 import { atlananTatil, bitisTarihi, resmiTatilEkle, sayilanResmiTatiller } from "../../cekirdek/takvim.ts";
 import { enOynatan, riskSirasi } from "../../cekirdek/simulasyon.ts";
@@ -88,7 +88,7 @@ export function Sonuc({ proje, guncelle, sim, bulgular, gecerli, tur }) {
 
   const enRiskli = enOynatan(s);
   // Bütün işler bittiyse olasılık konuşulmaz: gerçekleşen bitiş ve plandan fark söylenir
-  const hepsiBitti = proje.isler.every(bittiMi);
+  const hepsiBitti = projeBitti(proje);
   const planFarki = s.plan ? Math.max(1, Math.ceil(s.p50 - 1e-9)) - s.plan.gun : 0;
   const bittiCumle =
     hepsiBitti &&

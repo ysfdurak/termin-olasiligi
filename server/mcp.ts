@@ -8,7 +8,7 @@ import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@model
 import { z } from 'zod';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  ARALIK_SINIRI, DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR, bittiMi, sayilanResmiTatiller,
+  ARALIK_SINIRI, DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, hepsiBitti, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR, sayilanResmiTatiller,
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
@@ -167,7 +167,7 @@ function ozet(p: Proje, s: Sonuc, dil: 'tr' | 'en') {
   if (s.riskler) o.ortakRiskler = ortakRiskler(s);
   // Girilmemiş resmî tatiller iş günü sayıldı; web sonuç ekranı da aynısını söyler (TOL-01)
   const sayilan = sayilanResmiTatiller(p.baslangic, bitisTarihi(p.baslangic, s.p95, p.tatiller), p.tatiller);
-  if (sayilan.length && !p.isler.every(bittiMi)) o.isGunuSayilanResmiTatiller = { ulke: 'TR', gunler: sayilan.slice(0, 30), not: dil === 'en' ? 'Counted as working days. If they are not worked, pass them in proje.tatiller; the finish moves later.' : 'İş günü sayıldı. O günler çalışılmayacaksa proje.tatiller alanına ekle; bitiş daha geç çıkar.' };
+  if (sayilan.length && !hepsiBitti(p)) o.isGunuSayilanResmiTatiller = { ulke: 'TR', gunler: sayilan.slice(0, 30), not: dil === 'en' ? 'Counted as working days. If they are not worked, pass them in proje.tatiller; the finish moves later.' : 'İş günü sayıldı. O günler çalışılmayacaksa proje.tatiller alanına ekle; bitiş daha geç çıkar.' };
   if (uyarilar.length) o.uyarilar = uyarilar;
   const sap = tahminSapmasi(p);
   if (sap.toplam) {
@@ -271,6 +271,7 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
           if (r.aralik) notlar.push(`Dosyada tek süre var: olası sayıldı, iyimser %${r.aralik.alt} kısa, kötümser %${r.aralik.ust} uzun önerildi. Bu aralık varsayımdır; kullanıcıya söyleyin.`);
           if (r.beklemeler) notlar.push(`Bekleme süreli ${r.beklemeler} bağ, sabit süreli bekleme işi olarak eklendi.`);
           if (r.tipliBaglar) notlar.push(`${r.tipliBaglar} bağ türüyle hesaba girdi (SS, FF, SF, öne çekme); işlerin "baglar" alanında.`);
+          if (r.ozetUclari) notlar.push(`Bir işe en çok 30 öncül yazılabildiği için sıfır süreli ${r.ozetUclari} ara satır eklendi ("Faz (bitiş)" gibi); hesabı değiştirmez.`);
           if (r.ozetBagi) notlar.push(`Özet satırına verilmiş ${r.ozetBagi} öncül, altındaki ${r.ozetBagiIs} işe dağıtıldı (alt iş, özetin öncülü bitmeden başlamaz).`);
           if (r.farkliBaglar.length) notlar.push(`Yaklaşık alınan bağlar (${r.farkliBaglar.length}): ${r.farkliBaglar.slice(0, 10).join('; ')}. Türü tanınmayan ya da beklemesi okunamayan bağ "bitince başlar" sayıldı, yüzde ve geçen gün beklemesi yaklaşık çevrildi. Bitiş gerçekte olduğundan ERKEN çıkabilir; kullanıcıya söyleyin.`);
           if (r.ozetSatir) notlar.push(`${r.ozetSatir} özet satırı iş sayılmadı.`);

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { dogrula, hataVar, veriTarihiEski, veriTarihiGerekli } from '../../cekirdek/ag.ts';
+import { dogrula, etkinIsler, hataVar, veriTarihiEski, veriTarihiGerekli } from '../../cekirdek/ag.ts';
 import { bulguMetni } from '../../cekirdek/metin.ts';
 import { bugun } from '../../cekirdek/takvim.ts';
 import { useDil } from '../i18n.js';
@@ -36,7 +36,7 @@ export function ProjeEkrani({ proje, sekme, guncelle }) {
   const alan = (k, v) => guncelle({ ...proje, [k]: v || undefined });
   // Geçmişte başlamış, veri tarihi girilmemiş proje: sonuç yerine bugünün tarihi istenir (yoksa bitiş geçmişe düşer)
   const tarihGerek = veriTarihiGerekli(proje, bugun());
-  const tarihIste = tarihGerek && <VeriTarihiIste metin={t(proje.isler.every((i) => i.durum === 'bitti') ? 'veri_tarihi_gerek_bitti' : 'veri_tarihi_gerek')} yaz={() => alan('durumTarihi', bugun())} />;
+  const tarihIste = tarihGerek && <VeriTarihiIste metin={t(etkinIsler(proje.isler).every((i) => i.durum === 'bitti') ? 'veri_tarihi_gerek_bitti' : 'veri_tarihi_gerek')} yaz={() => alan('durumTarihi', bugun())} />;
   // Eskimiş veri tarihi kendiliğinden değişmez (durumlar da o günden kalmadır): söylenir, kullanıcı bugüne alır
   const tarihEski = veriTarihiEski(proje, bugun()) && <VeriTarihiIste metin={bulguMetni({ seviye: 'uyari', kod: 'veri_tarihi_eski', deger: tarih(proje.durumTarihi, dil) }, dil)} yaz={() => alan('durumTarihi', bugun())} />;
   const hataSayisi = bulgular.filter((b) => b.seviye === 'hata').length;

@@ -1,6 +1,6 @@
 // İş ağı: doğrulama, sıralama (topolojik), kritik yol.
 import { gecenIsGunu, isGunuSay } from './takvim.ts';
-import { BAG_TURLERI, BEKLEME, type Bulgu, type Is, type Proje, type Risk } from './tipler.ts';
+import { BAG_TURLERI, BEKLEME, OZET_UCU, type Bulgu, type Is, type Proje, type Risk } from './tipler.ts';
 
 export const SINIR = { is: 500, oncul: 30, sure: 5000, kodUzunluk: 20, adUzunluk: 120, tatil: 400, risk: 30 } as const;
 const KOD_BICIM = /^[\p{L}\p{N}._-]{1,20}$/u;
@@ -20,6 +20,47 @@ export function ucNokta(is: Is): [number, number, number] {
   return [is.iyimser, is.olasi, is.kotumser];
 }
 
+/** Dosyada olmayan, içe aktarmanın eklediği satırlar: "Faz (bitiş)" ucu ve "Bekleme: A → B". Durumlarını kullanıcı bilmez. */
+const ozetUcuMu = (is: Is) => (is.kategori === OZET_UCU.tr || is.kategori === OZET_UCU.en) && is.kotumser === 0;
+const beklemeMi = (is: Is) => (is.kategori === BEKLEME.tr || is.kategori === BEKLEME.en) && /^(Bekleme|Wait): .+ → /.test(is.ad || '') && is.iyimser === is.kotumser;
+export const araSatirMi = (is: Is) => ozetUcuMu(is) || beklemeMi(is);
+
+/**
+ * Ara satırların durumu komşularından çıkar (28 Aralık 2026: biten fazın "Faz (bitiş)" satırı bitmemiş sayılıyor, sonraki iş
+ * 18 yerine 22. güne kayıyordu; iki ucu bitmiş bekleme düşüyor, plan 14 yerine 7 gün çıkıyordu):
+ * özet ucu, öncüllerinin hepsi bitmişse biter; bekleme, öncülü bitmiş ve ardılı başlamışsa biter. Kullanıcının yazdığı durum kalır.
+ * Ara satırı olmayan projede aynı dizi döner.
+ */
+export function etkinIsler(isler: Is[]): Is[] {
+  if (!isler.some(araSatirMi)) return isler;
+  const indeks = new Map(isler.map((is, i) => [is.kod, i]));
+  const basladi = new Set<string>();
+  for (const is of isler) if (is.durum === 'devam' || is.durum === 'bitti') for (const o of is.onculler) basladi.add(o);
+  const son = new Map<number, boolean>();
+  const bitti = (i: number | undefined): boolean => {
+    if (i === undefined) return false;
+    if (son.has(i)) return son.get(i)!;
+    son.set(i, false); // döngüde bitmemiş say
+    const is = isler[i];
+    const v = bittiMi(is) || (araSatirMi(is) && !is.durum?.match(/devam|bitti/) && is.onculler.length > 0 && (ozetUcuMu(is) || basladi.has(is.kod)) && is.onculler.every((o) => bitti(indeks.get(o))));
+    son.set(i, v);
+    return v;
+  };
+  return isler.map((is, i) => (araSatirMi(is) && !bittiMi(is) && bitti(i) ? { ...is, durum: 'bitti' as const, gerceklesen: is.olasi } : is));
+}
+
+/** Projede yapılacak iş kaldı mı? Ara satırlar kendi başına iş sayılmaz. */
+export const hepsiBitti = (p: Proje): boolean => etkinIsler(p.isler).every(bittiMi);
+
+/** Ara satırın ardındaki gerçek işler; bekleme süresi birikir. Gerçek işin kendisi döner. */
+function gercekOnculler(isler: Is[], indeks: Map<string, number>, j: number, bekleme = 0, gorulen = new Set<number>()): { j: number; bekleme: number }[] {
+  const is = isler[j];
+  if (!araSatirMi(is) || !is.onculler.length) return [{ j, bekleme }];
+  if (gorulen.has(j)) return [];
+  gorulen.add(j);
+  return is.onculler.flatMap((o) => gercekOnculler(isler, indeks, indeks.get(o)!, bekleme + is.olasi, gorulen));
+}
+
 /** Henüz doldurulmamış risk satırı: hesaba girmez, hata da sayılmaz (yarım dolu satır hatadır). */
 export function riskBos(r: Risk): boolean {
   return [r?.olasilik, r?.iyimser, r?.olasi, r?.kotumser].every((x) => !Number.isFinite(x));
@@ -31,21 +72,22 @@ export function riskBos(r: Risk): boolean {
  */
 export function veriTarihiGerekli(p: Proje, bugunTarih: string): boolean {
   if (p.durumTarihi || !tarihGecerli(p.baslangic) || p.baslangic >= bugunTarih) return false;
-  return p.isler.some((is) => is.durum !== 'bitti') || bitenSonu(p) > isGunuSay(p.baslangic, bugunTarih, p.tatiller);
+  return etkinIsler(p.isler).some((is) => is.durum !== 'bitti') || bitenSonu(p) > isGunuSay(p.baslangic, bugunTarih, p.tatiller);
 }
 
 /** Bütün işler bittiyse gerçekleşen sürelerle proje sonu (iş günü); süresi eksik ya da bağı bozuk projede 0. */
 function bitenSonu(p: Proje): number {
-  const indeks = new Map(p.isler.map((is, i) => [is.kod, i]));
-  if (!p.isler.every((is) => bittiMi(is) && is.onculler.every((o) => indeks.has(o)))) return 0;
-  const bitis = p.isler.map(() => 0);
-  for (const i of siraBul(p.isler).sira) bitis[i] = Math.max(0, ...p.isler[i].onculler.map((o) => bitis[indeks.get(o)!])) + (p.isler[i].gerceklesen as number);
+  const isler = etkinIsler(p.isler);
+  const indeks = new Map(isler.map((is, i) => [is.kod, i]));
+  if (!isler.every((is) => bittiMi(is) && is.onculler.every((o) => indeks.has(o)))) return 0;
+  const bitis = isler.map(() => 0);
+  for (const i of siraBul(isler).sira) bitis[i] = Math.max(0, ...isler[i].onculler.map((o) => bitis[indeks.get(o)!])) + (isler[i].gerceklesen as number);
   return Math.max(0, ...bitis);
 }
 
 /** Veri tarihi girilmiş ama bugünden eski ve iş sürüyor: kendiliğinden güncellenmez (durumlar da eskidir), uyarılır. */
 export function veriTarihiEski(p: Proje, bugunTarih: string): boolean {
-  return !!p.durumTarihi && tarihGecerli(p.durumTarihi) && p.durumTarihi < bugunTarih && p.isler.some((is) => is.durum !== 'bitti');
+  return !!p.durumTarihi && tarihGecerli(p.durumTarihi) && p.durumTarihi < bugunTarih && etkinIsler(p.isler).some((is) => is.durum !== 'bitti');
 }
 
 export function tarihGecerli(t: string): boolean {
@@ -122,7 +164,7 @@ export function dogrula(p: Proje, bugunTarih?: string): Bulgu[] {
 
   const sira = siraBul(isler);
   if (!sira.tamam) {
-    b.push({ seviye: 'hata', kod: 'dongu', isler: sira.dongu });
+    b.push({ seviye: 'hata', kod: 'dongu', isler: donguKodlari(isler, sira.dongu) });
     return b;
   }
 
@@ -134,7 +176,7 @@ export function dogrula(p: Proje, bugunTarih?: string): Bulgu[] {
     if (kopuk.length) b.push({ seviye: 'uyari', kod: 'kopuk', isler: kopuk });
   }
 
-  bitenleriDenetle(p, isler, sira.sira, b);
+  bitenleriDenetle(p, etkinIsler(isler), sira.sira, b);
   if (bugunTarih && veriTarihiGerekli(p, bugunTarih)) b.push({ seviye: 'uyari', kod: 'veri_tarihi_yok' });
   if (bugunTarih && veriTarihiEski(p, bugunTarih)) b.push({ seviye: 'uyari', kod: 'veri_tarihi_eski', deger: p.durumTarihi });
   if (bugunTarih && p.baslangic > bugunTarih) {
@@ -180,11 +222,15 @@ function bitenleriDenetle(p: Proje, isler: Is[], sira: number[], b: Bulgu[]): vo
   const ust = p.durumTarihi ? isGunuSay(p.baslangic, p.durumTarihi, p.tatiller) : Infinity;
   const gecen = p.durumTarihi ? gecenIsGunu(p.baslangic, p.durumTarihi, p.tatiller) : 0;
   const bitis = new Float64Array(isler.length);
+  /** Beklemesiz bitiş: gerçekte ne kadar beklendiği bilinmez, "sığmıyor" uyarısı yalnız işlerin süresine bakar. */
+  const enErken = new Float64Array(isler.length);
+  /** Bitmemiş öncüller, ara satır yerine ardındaki gerçek işin koduyla. */
+  const bitmeyen = (o: string) => [...new Set(gercekOnculler(isler, indeks, indeks.get(o)!).map((x) => isler[x.j]).filter((x) => !bittiMi(x)).map((x) => x.kod))];
   const uzun: string[] = [];
   for (const i of sira) {
     const is = isler[i];
     if (!bittiMi(is)) {
-      if (is.durum === 'devam') for (const o of is.onculler) if (!bittiMi(isler[indeks.get(o)!])) b.push({ seviye: 'uyari', kod: 'devam_ters', isler: [is.kod], deger: o });
+      if (is.durum === 'devam') for (const o of new Set(is.onculler.flatMap(bitmeyen))) b.push({ seviye: 'uyari', kod: 'devam_ters', isler: [is.kod], deger: o });
       // Kötümser tahminini aşmış devam işi her turda tam veri tarihinde biter; kullanıcı bunu bilmeli
       if (gecen > 0 && is.durum === 'devam' && is.onculler.every((o) => bittiMi(isler[indeks.get(o)!]))) {
         const bas = Math.max(0, ...is.onculler.map((o) => bitis[indeks.get(o)!]));
@@ -193,16 +239,16 @@ function bitenleriDenetle(p: Proje, isler: Is[], sira: number[], b: Bulgu[]): vo
       continue;
     }
     let bas = 0;
+    let erken = 0;
     for (const o of is.onculler) {
       const j = indeks.get(o)!;
-      if (bittiMi(isler[j])) bas = Math.max(bas, bitis[j]);
-      else b.push({ seviye: 'uyari', kod: 'sirasi_ters', isler: [is.kod], deger: o });
+      if (bittiMi(isler[j])) { bas = Math.max(bas, bitis[j]); erken = Math.max(erken, enErken[j]); }
     }
-    bitis[i] = bas + (is.gerceklesen as number);
-    if (bitis[i] > ust + 1e-9) {
-      uzun.push(is.kod);
-      bitis[i] = ust;
-    }
+    for (const o of new Set(is.onculler.flatMap(bitmeyen))) b.push({ seviye: 'uyari', kod: 'sirasi_ters', isler: [is.kod], deger: o });
+    const ara = araSatirMi(is);
+    enErken[i] = Math.min(ust, erken + (ara ? 0 : (is.gerceklesen as number)));
+    bitis[i] = Math.min(ust, bas + (is.gerceklesen as number));
+    if (!ara && erken + (is.gerceklesen as number) > ust + 1e-9) uzun.push(is.kod);
   }
   if (uzun.length) b.push({ seviye: 'uyari', kod: 'gercek_uzun', isler: uzun, deger: String(ust) });
 }
@@ -300,6 +346,13 @@ function donguBul(isler: Is[], giris: number[], indeks: Map<string, number>): st
   return [...halka, halka[0]].map((j) => isler[j].kod);
 }
 
+/** Döngü iletisinde ara satır kodu geçmez; başı ve sonu aynı iş kalır. */
+function donguKodlari(isler: Is[], dongu: string[]): string[] {
+  const ara = new Set(isler.filter(araSatirMi).map((is) => is.kod));
+  const l = dongu.filter((k) => !ara.has(k));
+  return l.length > 1 && l.length < dongu.length && l[0] !== l[l.length - 1] ? [...l, l[0]] : l;
+}
+
 function ataKumeleri(isler: Is[], sira: number[]): Map<string, Set<string>> {
   const m = new Map<string, Set<string>>();
   for (const i of sira) {
@@ -344,7 +397,8 @@ export interface Ag {
 }
 
 /** `bitenUst`: veri tarihi (dahil) kadar geçen iş günü. Biten iş bundan sonra bitmiş olamaz. */
-export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst = Infinity): Ag {
+export function agKur(ham: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst = Infinity): Ag {
+  const isler = etkinIsler(ham);
   const n = isler.length;
   const indeks = new Map(isler.map((is, i) => [is.kod, i]));
   const { sira, tamam } = siraBul(isler);
@@ -361,8 +415,20 @@ export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst 
     const g: number[] = [];
     for (const kod of is.onculler) {
       const j = indeks.get(kod)!;
-      if (bittiMi(is) && !bittiMi(isler[j])) continue;
       const kayitlar = Array.isArray(is.baglar) ? is.baglar.filter((b) => b && b.oncul === kod) : [];
+      if (bittiMi(is) && !bittiMi(isler[j])) {
+        // Ara satır bitmemişse ardındaki bitmiş işlerin bağı yine geçerlidir
+        if (araSatirMi(isler[j])) for (const x of gercekOnculler(isler, indeks, j)) {
+          if (!bittiMi(isler[x.j])) continue;
+          for (const b of kayitlar.length ? kayitlar : [{ tur: 'FS' as const, bekleme: 0 }]) {
+            const tur = Math.max(0, BAG_TURLERI.indexOf(b.tur));
+            const gun = (Number.isFinite(b.bekleme) ? b.bekleme : 0) + x.bekleme;
+            if (tur !== 0 || gun !== 0) tipli = true;
+            o.push(x.j); t.push(tur); g.push(gun);
+          }
+        }
+        continue;
+      }
       if (!kayitlar.length) { o.push(j); t.push(0); g.push(0); continue; }
       for (const b of kayitlar) {
         // Güven sınırı: tanınmayan tür "bitince başlar", sayı olmayan bekleme 0 sayılır
@@ -387,7 +453,8 @@ export function agKur(isler: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst 
   const bitUst = new Float64Array(n).fill(Infinity);
   isler.forEach((is, i) => {
     if (bittiMi(is)) bitUst[i] = bitenUst;
-    if (gecenGun > 0 && !bittiMi(is)) {
+    // Özet ucu iş değildir: veri tarihi onu değil, ardındaki işleri sınırlar
+    if (gecenGun > 0 && !bittiMi(is) && !ozetUcuMu(is)) {
       if (is.durum === 'devam') bitAlt[i] = gecenGun;
       else basAlt[i] = gecenGun;
     }

@@ -6,7 +6,7 @@ import { bittiMi, SINIR, tarihGecerli } from './ag.ts';
 import { baslikAnahtari, csvYaz as tabloYaz, IceAktarmaHatasi, metinCoz as paketMetinCoz, tabloOku } from './ice-aktarma.mjs';
 import { ARALIK_SINIRI, bagEkle, baglariOku, gunAdiAt, onculMetni, ozetBul, sureOku, VARSAYILAN_ARALIK, type Bag, type TahminAraligi } from './ms-project.ts';
 import { isGunuSay } from './takvim.ts';
-import { BEKLEME, type BagTuru, type Durum, type Is, type Proje } from './tipler.ts';
+import { BEKLEME, OZET_UCU, type BagTuru, type Durum, type Is, type Proje } from './tipler.ts';
 
 export const METIN_SINIRI = 2_000_000; // 2 MB CSV metni
 export const SATIR_SINIRI = SINIR.is;
@@ -170,6 +170,8 @@ export interface AktarmaRaporu {
   aralik?: TahminAraligi;
   /** Bekleme süreli bağ başına eklenen bekleme işi sayısı. */
   beklemeler: number;
+  /** 30'dan çok uçlu özet için araya giren sıfır süreli satır sayısı ("Faz (bitiş)"). */
+  ozetUclari: number;
   /**
    * Yaklaşık alınan bağlar (5: 3XX+1 day): türü tanınmayan ya da beklemesi okunamayan bağ "bitince başlar" sayılır; yüzde ve
    * geçen gün (edays) beklemesi yaklaşık çevrilir. Termin gerçekte olduğundan erken de geç de çıkabilir; kullanıcıya adıyla söylenir.
@@ -273,14 +275,14 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
     }
     isler.push(is);
   });
-  const { beklemeler, farkliBaglar, tipliBaglar, ozetBagi, ozetBagiIs } = baglariYaz(isler, baglar, satirIsi, satirKod, ozetler, ozetBaglari, BEKLEME[ust.dil === 'en' ? 'en' : 'tr'], (kod) => kirp(satirlar[satirKod.indexOf(kod)]?.[e.ad as string], SINIR.adUzunluk - 10) || kod);
+  const { beklemeler, ozetUclari, farkliBaglar, tipliBaglar, ozetBagi, ozetBagiIs } = baglariYaz(isler, baglar, satirIsi, satirKod, ozetler, ozetBaglari, BEKLEME[ust.dil === 'en' ? 'en' : 'tr'], (kod) => kirp(satirlar[satirKod.indexOf(kod)]?.[e.ad as string], SINIR.adUzunluk - 10) || kod);
   if (isler.length > SATIR_SINIRI) throw new DosyaHatasi('cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir (bekleme süreleriyle ${isler.length} oldu).`, String(SATIR_SINIRI));
   const proje: Proje = { id: ust.id, ad: kirp(ust.ad, 120) || 'Yeni proje', baslangic: ust.baslangic, isler };
   if (ust.planTarihi) proje.planTarihi = ust.planTarihi;
   const baslangiclar = tekSure && e.basladi && (us || !tarihler.some((x) => typeof x === 'string' && x.includes('/'))) ? satirlar.map((s) => tarihOku(s[e.basladi!], us)).filter((x): x is string => !!x).sort() : [];
   return {
     proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod, ...(belirsizSayi ? { belirsizSayi } : {}),
-    beklemeler, farkliBaglar, tipliBaglar, ozetBagi, ozetBagiIs, ozetSatir: ozetler ? ozetler.ozet.filter(Boolean).length : 0,
+    beklemeler, ozetUclari, farkliBaglar, tipliBaglar, ozetBagi, ozetBagiIs, ozetSatir: ozetler ? ozetler.ozet.filter(Boolean).length : 0,
     ...(tekSure ? { aralik: pay } : {}), ...(tekSure && !ozetler ? { ozetBilinmiyor: true } : {}), ...(baslangiclar.length ? { dosyaBaslangici: baslangiclar[0] } : {}),
   };
 }
@@ -297,6 +299,7 @@ function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, I
   const farkli = new Set<string>();
   const sayilan = new Set<Bag>();
   let beklemeler = 0;
+  let ozetUclari = 0;
   const kodlar = new Set(isler.map((x) => x.kod));
   const isBul = new Map(isler.map((x) => [x.kod, x]));
   /** Özetin altındaki işler (alt özetlerinkiler dahil). */
@@ -337,9 +340,10 @@ function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, I
         let kod = `${ozet}-${ek}${son ? '' : `${n}.${i / SINIR.oncul + 1}`}`.slice(-20);
         for (let k = 2; kodlar.has(kod); k++) kod = `${ek}${k}-${ozet}`.slice(0, 20);
         kodlar.add(kod);
-        const satir: Is = { kod, ad: `${ozetAdi(ozet)} (${ad})`.slice(0, SINIR.adUzunluk), iyimser: 0, olasi: 0, kotumser: 0, onculler };
+        const satir: Is = { kod, ad: `${ozetAdi(ozet)} (${ad})`.slice(0, SINIR.adUzunluk), iyimser: 0, olasi: 0, kotumser: 0, onculler, kategori: beklemeAdi === BEKLEME.en ? OZET_UCU.en : OZET_UCU.tr };
         if (basa) satir.baglar = onculler.map((oncul) => ({ oncul, tur: 'SS', bekleme: 0 }));
         isler.push(satir);
+        ozetUclari++;
         isBul.set(kod, satir);
         kalan.push(kod);
       }
@@ -404,7 +408,7 @@ function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, I
     }
   }
   for (const is of isler) is.onculler = is.onculler.slice(0, SINIR.oncul + 1);
-  return { beklemeler, farkliBaglar: [...farkli], tipliBaglar: sayilan.size, ozetBagi, ozetBagiIs: alan.size };
+  return { beklemeler, ozetUclari, farkliBaglar: [...farkli], tipliBaglar: sayilan.size, ozetBagi, ozetBagiIs: alan.size };
 }
 
 /**
