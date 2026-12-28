@@ -3,6 +3,7 @@ import { SINIR } from '../../cekirdek/ag.ts';
 import { isGeriAl, isSil, kayitKodu, kodDegistir } from '../../cekirdek/duzenle.ts';
 import { hamSayi } from '../bicim.js';
 import { sayiOku } from '../../cekirdek/ice-aktar.ts';
+import { onculleriOku, onculMetni } from '../../cekirdek/ms-project.ts';
 import { bugun } from '../../cekirdek/takvim.ts';
 import { GeriAl } from '../bilesenler/GeriAl.jsx';
 import { suresiEksik } from '../depo.js';
@@ -69,6 +70,16 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste, tatilTaslak, 
     // Durum seçildiyse proje yürüyor demektir: veri tarihi boşsa bugün yazılır (başlangıç gelecekteyse dokunulmaz)
     const tarihYaz = k === 'durum' && v && !proje.durumTarihi && proje.baslangic <= bugun();
     islerGuncelle(yeni, tarihYaz ? { durumTarihi: bugun() } : undefined);
+  };
+  // Öncül hücresi bağ türünü de taşır ("A, B SS+2"): öncüller ve bağ kayıtları birlikte yazılır, biri eskide kalmaz
+  const onculYaz = (i, v) => {
+    const o = onculleriOku(v, proje.isler);
+    const yeni = proje.isler.slice();
+    const is = { ...yeni[i], onculler: o.onculler.slice(0, SINIR.oncul + 1) };
+    if (o.baglar.length) is.baglar = o.baglar;
+    else delete is.baglar;
+    yeni[i] = is;
+    islerGuncelle(yeni);
   };
   // Kod değişince (alan bırakılınca) öncüllerdeki eski kod da yenilenir
   const kodBitti = (i) => {
@@ -152,10 +163,10 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste, tatilTaslak, 
                     ))}
                     <td className="h-yarim" data-etiket={t('sut_onculler')}>
                       <Hucre
-                        deger={is.onculler.join(', ')}
+                        deger={onculMetni(is).join(', ')}
                         {...erisim(is, 'onculler')}
                         maxLength={200}
-                        degis={(v) => alan(i, 'onculler', v.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean).slice(0, SINIR.oncul + 1))}
+                        degis={(v) => onculYaz(i, v)}
                       />
                     </td>
                     <td className="h-yarim" data-etiket={t('sut_sorumlu')}>

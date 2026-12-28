@@ -6,7 +6,25 @@
 /** Dosyadan gelen bekleme süresinin kategorisi: süresi bilerek sabittir, "üç tahmin aynı" uyarısı verilmez. */
 export const BEKLEME = { tr: 'Bekleme', en: 'Wait' } as const;
 
+/** 30'dan çok uçlu özetin araya giren sıfır süreli "Faz (bitiş)" / "Faz (başlangıç)" satırının kategorisi. */
+export const OZET_UCU = { tr: 'Özet ucu', en: 'Summary point' } as const;
+
 export type Durum = 'bekliyor' | 'devam' | 'bitti';
+
+/** Bağ türü (MS Project yazımı): FS bitince başlar, SS birlikte başlar, FF birlikte biter, SF başlayınca biter. */
+export type BagTuru = 'FS' | 'SS' | 'FF' | 'SF';
+export const BAG_TURLERI: readonly BagTuru[] = ['FS', 'SS', 'FF', 'SF'];
+
+/**
+ * "Bitince başlar"dan farklı bağ. `bekleme` iş günüdür, eksi olabilir (öne çekme). Kısıtlar:
+ * FS: iş.başlangıç ≥ öncül.bitiş + bekleme · SS: iş.başlangıç ≥ öncül.başlangıç + bekleme ·
+ * FF: iş.bitiş ≥ öncül.bitiş + bekleme · SF: iş.bitiş ≥ öncül.başlangıç + bekleme.
+ */
+export interface IsBagi {
+  oncul: string;
+  tur: BagTuru;
+  bekleme: number;
+}
 
 /** Projedeki tek bir iş. Süreler iş günüdür. */
 export interface Is {
@@ -15,8 +33,10 @@ export interface Is {
   iyimser: number;
   olasi: number;
   kotumser: number;
-  /** Önce bitmesi gereken işlerin kodları (yalnız "bitiş → başlangıç" bağımlılığı). */
+  /** Öncül işlerin kodları. `baglar`da kaydı olmayan öncül "bitiş → başlangıç" bağıdır (bekleme yok). */
   onculler: string[];
+  /** Türü ya da beklemesi farklı bağlar (MS Project'ten gelir ya da "A SS+2" diye yazılır). `onculler`de olmayan öncülün kaydı hesaba girmez. */
+  baglar?: IsBagi[];
   sorumlu?: string;
   kategori?: string;
   durum?: Durum;

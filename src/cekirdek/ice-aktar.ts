@@ -2,11 +2,11 @@
 // Kodlama, ayraç, tırnak, başlık satırı ve formül koruması ortak paketten gelir (ice-aktarma.mjs, kaynağı ysfdurak.com/sablonlar).
 // Bu bir güven sınırıdır: her değer tür, uzunluk ve aralık denetiminden geçer; hatalı satır projeyi bozmaz,
 // doğrulama bulgusu olarak görünür.
-import { SINIR, tarihGecerli } from './ag.ts';
+import { bittiMi, SINIR, tarihGecerli } from './ag.ts';
 import { baslikAnahtari, csvYaz as tabloYaz, IceAktarmaHatasi, metinCoz as paketMetinCoz, tabloOku } from './ice-aktarma.mjs';
-import { ARALIK_SINIRI, baglariOku, gunAdiAt, ozetBul, sureOku, VARSAYILAN_ARALIK, type Bag, type TahminAraligi } from './ms-project.ts';
+import { ARALIK_SINIRI, bagEkle, baglariOku, gunAdiAt, onculMetni, ozetBul, sureOku, VARSAYILAN_ARALIK, type Bag, type TahminAraligi } from './ms-project.ts';
 import { isGunuSay } from './takvim.ts';
-import { BEKLEME, type Durum, type Is, type Proje } from './tipler.ts';
+import { BEKLEME, OZET_UCU, type BagTuru, type Durum, type Is, type Proje } from './tipler.ts';
 
 export const METIN_SINIRI = 2_000_000; // 2 MB CSV metni
 export const SATIR_SINIRI = SINIR.is;
@@ -170,8 +170,18 @@ export interface AktarmaRaporu {
   aralik?: TahminAraligi;
   /** Bekleme süreli bağ başına eklenen bekleme işi sayısı. */
   beklemeler: number;
-  /** "Bitince başlar" olarak hesaba giren farklı bağlar (5: 3SS+1 day). */
+  /** 30'dan çok uçlu özet için araya giren sıfır süreli satır sayısı ("Faz (bitiş)"). */
+  ozetUclari: number;
+  /**
+   * Yaklaşık alınan bağlar (5: 3XX+1 day): türü tanınmayan ya da beklemesi okunamayan bağ "bitince başlar" sayılır; yüzde ve
+   * geçen gün (edays) beklemesi yaklaşık çevrilir. Termin gerçekte olduğundan erken de geç de çıkabilir; kullanıcıya adıyla söylenir.
+   */
   farkliBaglar: string[];
+  /** Türüyle hesaba giren bağlar: SS, FF, SF ve öne çekme (eksi bekleme). */
+  tipliBaglar: number;
+  /** Özet satırına verilmiş, alt işlerine dağıtılan öncül bağı sayısı ve bağı alan iş sayısı. */
+  ozetBagi: number;
+  ozetBagiIs: number;
   /** İş sayılmayan özet satırları. */
   ozetSatir: number;
   /** Tek süreli dosyada özet satırlarını ayıracak bilgi yok. */
@@ -207,6 +217,7 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   const kodlar = new Set(satirKod);
   const baglar = new Map<Is, Bag[]>();
   const satirIsi = new Map<number, Is>();
+  const ozetBaglari = new Map<number, Bag[]>();
   satirlar.forEach((s, i) => {
     const al = (a: Alan) => (e[a] ? s[e[a] as string] : undefined);
     const ad = kirp(al('ad'), SINIR.adUzunluk);
@@ -215,7 +226,12 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
     if (bos) return void atlanan.bos++;
     let durum = e.durum ? durumOku(al('durum')) : undefined;
     if (durum === 'iptal') return void atlanan.iptal++;
-    if (ozetler?.ozet[i]) return;
+    if (ozetler?.ozet[i]) {
+      // Özet satırının kendi öncülü atılmaz: alt işlerine miras kalır (baglariYaz)
+      const kendi = baglariOku(kirp(al('onculler'), 2000), kodlar);
+      if (kendi.length) ozetBaglari.set(i, kendi);
+      return;
+    }
     const sure = tekSure ? sureOku(al(e.olasi ? 'olasi' : 'sure')) ?? NaN : NaN;
     if (tekSure && e.yuzde) {
       const y = sayiOku(String(al('yuzde') ?? '').replace('%', '')) ?? 0;
@@ -259,14 +275,14 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
     }
     isler.push(is);
   });
-  const { beklemeler, farkliBaglar } = baglariYaz(isler, baglar, satirIsi, satirKod, ozetler, BEKLEME[ust.dil === 'en' ? 'en' : 'tr']);
+  const { beklemeler, ozetUclari, farkliBaglar, tipliBaglar, ozetBagi, ozetBagiIs } = baglariYaz(isler, baglar, satirIsi, satirKod, ozetler, ozetBaglari, BEKLEME[ust.dil === 'en' ? 'en' : 'tr'], (kod) => kirp(satirlar[satirKod.indexOf(kod)]?.[e.ad as string], SINIR.adUzunluk - 10) || kod);
   if (isler.length > SATIR_SINIRI) throw new DosyaHatasi('cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir (bekleme süreleriyle ${isler.length} oldu).`, String(SATIR_SINIRI));
   const proje: Proje = { id: ust.id, ad: kirp(ust.ad, 120) || 'Yeni proje', baslangic: ust.baslangic, isler };
   if (ust.planTarihi) proje.planTarihi = ust.planTarihi;
   const baslangiclar = tekSure && e.basladi && (us || !tarihler.some((x) => typeof x === 'string' && x.includes('/'))) ? satirlar.map((s) => tarihOku(s[e.basladi!], us)).filter((x): x is string => !!x).sort() : [];
   return {
     proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod, ...(belirsizSayi ? { belirsizSayi } : {}),
-    beklemeler, farkliBaglar, ozetSatir: ozetler ? ozetler.ozet.filter(Boolean).length : 0,
+    beklemeler, ozetUclari, farkliBaglar, tipliBaglar, ozetBagi, ozetBagiIs, ozetSatir: ozetler ? ozetler.ozet.filter(Boolean).length : 0,
     ...(tekSure ? { aralik: pay } : {}), ...(tekSure && !ozetler ? { ozetBilinmiyor: true } : {}), ...(baslangiclar.length ? { dosyaBaslangici: baslangiclar[0] } : {}),
   };
 }
@@ -274,27 +290,102 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
 const yuvarla = (x: number) => Math.round(x * 100) / 100;
 
 /**
- * Bağları işlere yazar. Araç yalnız "bitince başlar" bağını bilir; bekleme süresi araya giren sabit süreli bir iş olur, böylece
- * hesap değişmeden doğru çıkar ve kullanıcı beklemeyi listede görüp değiştirebilir. Özet satırına verilen bağ alt işlere geçer.
+ * Bağları işlere yazar. Düz "bitince başlar" bağında bekleme süresi araya giren sabit süreli bir iş olur; kullanıcı beklemeyi
+ * listede görüp değiştirebilir. SS, FF, SF ve öne çekme (eksi bekleme) işin `baglar` alanına türüyle yazılır, hesap o kısıtı uygular.
+ * Özet satırı iki yönde de dağıtılır: ÖNCÜL olarak anılan özet alt işlerinin sonuna (başlangıca bağlı türlerde başına) çevrilir;
+ * özet satırının KENDİ öncülü alt işlerine miras kalır (MS Project kuralı: alt iş, özetin öncülü bitmeden başlayamaz).
  */
-function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, Is>, satirKod: string[], ozetler: ReturnType<typeof ozetBul>, beklemeAdi: string) {
-  const farkliBaglar: string[] = [];
+function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, Is>, satirKod: string[], ozetler: ReturnType<typeof ozetBul>, ozetBaglari: Map<number, Bag[]>, beklemeAdi: string, ozetAdi: (kod: string) => string) {
+  const farkli = new Set<string>();
+  const sayilan = new Set<Bag>();
   let beklemeler = 0;
+  let ozetUclari = 0;
   const kodlar = new Set(isler.map((x) => x.kod));
   const isBul = new Map(isler.map((x) => [x.kod, x]));
   /** Özetin altındaki işler (alt özetlerinkiler dahil). */
   const altIsler = (ozet: number) => [...satirIsi].filter(([i]) => { for (let u = ozetler!.ust[i]; u >= 0; u = ozetler!.ust[u]) if (u === ozet) return true; return false; }).map(([, is]) => is);
   const ozetSira = new Map(ozetler ? satirKod.map((k, i) => [k, i] as const).filter(([, i]) => ozetler.ozet[i]) : []);
-  const ekle = (is: Is, liste: Bag[]) => {
+  /**
+   * Özetin BİTİŞİ en geç biten alt işindir, BAŞLANGICI en erken başlayanın. Bir alt iş ancak özetin içindeki başka bir iş ondan
+   * önce bitemiyorsa (o işin ona FS ya da FF bağı, eksi olmayan beklemeyle) bitiş uçlarından düşer. SS, SF ya da öne çekme bunu
+   * güvence altına almaz: "b, a başlayınca başlar" yazılınca a daha geç bitebilir (28 Aralık 2026: 12 yerine 10 gün, uyarısız).
+   */
+  const oncesinde = (y: Is, x: Is, turler: readonly BagTuru[]) => !!baglar.get(y)?.some((z) => turler.includes(z.tur) && (z.yuzde ?? z.bekleme) >= 0
+    && (z.kod === x.kod || (ozetSira.has(z.kod) && altIsler(ozetSira.get(z.kod)!).includes(x))));
+  const bitisUclari = (h: Is[]) => h.filter((x) => !h.some((y) => y !== x && !(bittiMi(y) && !bittiMi(x)) && oncesinde(y, x, ['FS', 'FF'])));
+  const basaMi = (b: Bag) => b.tur === 'SS' || b.tur === 'SF';
+  /** Bağın öncülü özet satırıysa yerine geçen alt işler; değilse null. Özetin başı, altındaki işlerden öncülü olmayanlardır. */
+  const ucBellek = new Map<string, Is[]>();
+  const ucBul = (b: Bag): Is[] | null => {
+    if (!ozetSira.has(b.kod)) return null;
+    const anahtar = `${basaMi(b)}|${b.kod}`;
+    if (!ucBellek.has(anahtar)) ucBellek.set(anahtar, uclariAyikla(altIsler(ozetSira.get(b.kod)!), basaMi(b)));
+    return ucBellek.get(anahtar)!;
+  };
+  const uclariAyikla = (h: Is[], basa: boolean) => {
+    return basa ? h.filter((x) => !baglar.get(x)?.some((z) => h.some((y) => y.kod === z.kod))) : bitisUclari(h);
+  };
+  /** İşe sığmayacak kadar çok uç varsa (en çok 30 öncül) özetin sonu ya da başı sıfır süreli tek satır olur: "Faz 1 (bitiş)". */
+  const ekUclar = new Map<string, string>();
+  const ozetUcu = (ozet: string, uclar: Is[], basa: boolean): string => {
+    const anahtar = `${basa}|${ozet}`;
+    if (ekUclar.has(anahtar)) return ekUclar.get(anahtar)!;
+    const [ek, ad] = basa ? ['bas', beklemeAdi === BEKLEME.en ? 'start' : 'başlangıç'] : ['son', beklemeAdi === BEKLEME.en ? 'end' : 'bitiş'];
+    let liste = uclar.map((x) => x.kod);
+    for (let n = 1; ; n++) {
+      const son = liste.length <= SINIR.oncul;
+      const kalan: string[] = [];
+      for (let i = 0; i < liste.length; i += SINIR.oncul) {
+        const onculler = liste.slice(i, i + SINIR.oncul);
+        let kod = `${ozet}-${ek}${son ? '' : `${n}.${i / SINIR.oncul + 1}`}`.slice(-20);
+        for (let k = 2; kodlar.has(kod); k++) kod = `${ek}${k}-${ozet}`.slice(0, 20);
+        kodlar.add(kod);
+        const satir: Is = { kod, ad: `${ozetAdi(ozet)} (${ad})`.slice(0, SINIR.adUzunluk), iyimser: 0, olasi: 0, kotumser: 0, onculler, kategori: beklemeAdi === BEKLEME.en ? OZET_UCU.en : OZET_UCU.tr };
+        if (basa) satir.baglar = onculler.map((oncul) => ({ oncul, tur: 'SS', bekleme: 0 }));
+        isler.push(satir);
+        ozetUclari++;
+        isBul.set(kod, satir);
+        kalan.push(kod);
+      }
+      if (son) { ekUclar.set(anahtar, kalan[0]); return kalan[0]; }
+      liste = kalan;
+    }
+  };
+  // Özet satırının kendi öncülü: altındaki her işe geçer. Aynı özetin içinde düz bir öncülü olan iş zaten o zincirin ucunu
+  // bekler (uç bağı alır), ona yeniden yazılmaz; liste okunur kalır, hesap aynıdır.
+  const mirasHedefi = new Map([...ozetBaglari.keys()].map((sira) => {
+    const altlar = altIsler(sira);
+    const icKod = new Set(altlar.map((x) => x.kod));
+    return [sira, altlar.filter((x) => !baglar.get(x)?.some((z) => icKod.has(z.kod) && z.tur === 'FS' && !z.farkli && z.bekleme >= 0 && (z.yuzde ?? 0) >= 0))] as const;
+  }));
+  /** İşin alacağı bütün öncüller (kendi bağları ve üst özetlerden gelenler) sınırı aşıyor mu? */
+  const tasan = new Set(isler.filter((is) => {
+    const hepsi = [...(baglar.get(is) ?? [])];
+    for (const [sira, hedef] of mirasHedefi) if (hedef.includes(is)) hepsi.push(...ozetBaglari.get(sira)!);
+    return hepsi.some((b) => ozetSira.has(b.kod)) && new Set(hepsi.flatMap((b) => ucBul(b)?.map((x) => x.kod) ?? [b.kod])).size > SINIR.oncul;
+  }));
+  /** `sahip`: bağın yazıldığı satırın kodu (özet satırından miras kalan bağda özetin kodu). `dogrudan`: işin kendi bağı. */
+  const ekle = (is: Is, liste: Bag[], sahip: string, dogrudan: boolean) => {
     for (const b of liste) {
       const hedefler = ozetSira.has(b.kod) ? altIsler(ozetSira.get(b.kod)!) : null;
-      // Özetin sonu, altındaki işlerden başkasının öncülü olmayanlardır
-      const sonlar = hedefler ? hedefler.filter((x) => !hedefler.some((y) => y !== x && baglar.get(y)?.some((z) => z.kod === x.kod))) : null;
-      if (b.farkli || b.bekleme < 0 || (b.yuzde ?? 0) < 0) farkliBaglar.push(`${is.kod}: ${b.ham}`);
-      for (const kod of sonlar ? sonlar.map((x) => x.kod) : [b.kod]) {
+      const baslangica = basaMi(b);
+      const uclar = ucBul(b);
+      // Özetin başlangıcı alt işlerinin EN ERKEN başlayanıdır; "hepsinden sonra" diye yazılabilir, o yüzden yaklaşıktır (geç yönde).
+      // Uç sayılmayan bir alt iş öncülünden önce başlayabiliyorsa (FF, SF, öne çekme) en erken başlayan o olabilir: yine yaklaşık.
+      const erkenci = !!hedefler && baslangica && hedefler.some((x) => !uclar!.includes(x) && !hedefler.some((y) => y !== x && oncesinde(x, y, ['FS', 'SS'])));
+      // Özet satırına bitişten bağ (FF, SF) MS Project'te yoktur; alt işlerin hepsine uygulanır (geç yönde).
+      const yaklasik = b.farkli || b.yaklasik || (!!uclar && baslangica && uclar.length > 1) || erkenci || (!dogrudan && (b.tur === 'FF' || b.tur === 'SF'));
+      if (yaklasik) farkli.add(`${sahip}: ${b.ham}`);
+      for (const kod of !uclar ? [b.kod] : tasan.has(is) && uclar.length > 1 && b.yuzde === undefined ? [ozetUcu(b.kod, uclar, baslangica)] : uclar.map((x) => x.kod)) {
+        if (kod === is.kod) continue;
         const oncul = isBul.get(kod);
-        const gun = b.farkli ? 0 : yuvarla(b.yuzde !== undefined ? ((oncul?.olasi || 0) * b.yuzde) / 100 : b.bekleme);
-        if (!(gun > 0)) { if (!is.onculler.includes(kod)) is.onculler.push(kod); continue; }
+        const gun = yuvarla(b.yuzde !== undefined ? ((oncul?.olasi || 0) * b.yuzde) / 100 : b.bekleme) || 0;
+        if (b.tur !== 'FS' || gun < 0 || (gun > 0 && !dogrudan)) {
+          if (b.tur !== 'FS' || gun < 0) sayilan.add(b);
+          bagEkle(is, kod, b.tur, gun);
+          continue;
+        }
+        if (!(gun > 0)) { bagEkle(is, kod); continue; }
         let ara = `${kod}-${is.kod}-b`.slice(-20);
         for (let n = 2; kodlar.has(ara); n++) ara = `b${n}-${is.kod}`.slice(0, 20);
         kodlar.add(ara);
@@ -303,10 +394,21 @@ function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, I
         is.onculler.push(ara);
       }
     }
-    is.onculler = is.onculler.slice(0, SINIR.oncul + 1);
   };
-  for (const [is, liste] of baglar) ekle(is, liste);
-  return { beklemeler, farkliBaglar };
+  for (const [is, liste] of baglar) ekle(is, liste, is.kod, true);
+  let ozetBagi = 0;
+  const alan = new Set<Is>();
+  for (const [sira, liste] of ozetBaglari) {
+    const hedef = mirasHedefi.get(sira)!;
+    if (!hedef.length) continue;
+    ozetBagi += liste.length;
+    for (const is of hedef) {
+      alan.add(is);
+      ekle(is, liste, satirKod[sira], false);
+    }
+  }
+  for (const is of isler) is.onculler = is.onculler.slice(0, SINIR.oncul + 1);
+  return { beklemeler, ozetUclari, farkliBaglar: [...farkli], tipliBaglar: sayilan.size, ozetBagi, ozetBagiIs: alan.size };
 }
 
 /**
@@ -348,7 +450,7 @@ export function projedenSatirlar(p: Proje, dil: 'tr' | 'en' = 'tr'): (string | n
     sayiHucre(is.iyimser),
     sayiHucre(is.olasi),
     sayiHucre(is.kotumser),
-    is.onculler.join(','),
+    onculMetni(is).join(','),
     is.sorumlu || '',
     is.kategori || '',
     is.durum ? durumAd[is.durum] : '',

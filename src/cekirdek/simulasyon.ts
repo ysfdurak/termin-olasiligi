@@ -1,6 +1,6 @@
 // Monte Carlo simülasyonu: her turda her işe PERT dağılımından süre çekilir, ağ hesaplanır.
 // Binlerce turun proje süreleri olasılık eğrisini verir.
-import { agKur, bittiMi, dogrula, gecis, gecisKaynakli, hataVar, kaynakTamponu, kritikYol, riskBos } from './ag.ts';
+import { agKur, bittiMi, dogrula, gecis, gecisKaynakli, hataVar, kaynakTamponu, kritikYol, onculSiniri, riskBos } from './ag.ts';
 import type { Ag, KaynakTampon } from './ag.ts';
 import { metindenTohum, normalUretec, pertCek, pertOrtalama, pertSapma, uretec } from './rastgele.ts';
 import { gecenIsGunu, isGunuSay } from './takvim.ts';
@@ -137,7 +137,7 @@ export function* simuleEtAdim(p: Proje, secenek?: SimSecenek, adim = Infinity): 
         o.bekledigi = {};
         for (let i = 0; i < n; i++) {
           const once = tampon.onceki[i];
-          const oncekiler = Math.max(ag.basAlt[i], ...ag.oncul[i].map((x) => ef[x]));
+          const oncekiler = ag.tipli ? onculSiniri(ag, i, ef[i] - es[i], es, ef) : Math.max(ag.basAlt[i], ...ag.oncul[i].map((x) => ef[x]));
           if (once >= 0 && ef[once] > oncekiler + 1e-9) o.bekledigi[ag.kod[i]] = ag.kod[once];
         }
       }

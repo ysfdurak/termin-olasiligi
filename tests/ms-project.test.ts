@@ -38,7 +38,9 @@ test('bekleme süresi araya giren sabit iştir; plan MS Project ile aynı günde
   assert.deepEqual([bekleme.iyimser, bekleme.kotumser, bekleme.onculler], [2, 2, ['3']]);
   assert.deepEqual(r.proje.isler.find((x) => x.kod === '4')!.onculler, [bekleme.kod]);
   assert.equal(r.beklemeler, 1);
-  assert.deepEqual(r.farkliBaglar, ['5: 2SS+1 day'], 'araçta karşılığı olmayan bağ adıyla söylenir');
+  // 27 Aralık 2026 (risk-hesap-02): SS artık türüyle hesaba girer; "bitince başlar sayıldı" listesinde değildir
+  assert.deepEqual([r.farkliBaglar, r.tipliBaglar], [[], 1]);
+  assert.deepEqual(r.proje.isler.find((x) => x.kod === '5')!.baglar, [{ oncul: '2', tur: 'SS', bekleme: 1 }]);
   const b = dogrula(r.proje);
   assert.deepEqual(b.filter((x) => x.seviye === 'hata'), []);
   assert.ok(!b.some((x) => x.kod === 'tek_nokta'), 'bekleme ve kilometre taşı için "üç tahmin aynı" uyarısı yok');
@@ -68,12 +70,12 @@ test('üç tahminli dosya değişmedi: tahminlerden biri eksikse uydurulmaz; ba�
   const r = satirlardanProje(csvOku('İş kodu;İş adı;İyimser;Olası;Kötümser;Öncüller\nT-1;A;1;2;3;\n3FS;B;1;2;3;T-1\nC;C;1;2;3;T-1 3FS\n'), ust);
   assert.deepEqual(r.proje.isler.map((x) => x.onculler), [[], ['T-1'], ['T-1', '3FS']]);
   assert.equal(r.aralik, undefined);
-  assert.deepEqual([r.beklemeler, r.farkliBaglar], [0, []]);
+  assert.deepEqual([r.beklemeler, r.farkliBaglar, r.tipliBaglar, r.ozetBagi], [0, [], 0, 0]);
 });
 
 test('süre ve bağ okuma: birimler, geçen gün, yüzde, okunamayan', () => {
   assert.deepEqual(['5 days', '1 day?', '2 wks', '1 mon', '30 mins', '7 edays', '2,5', '', 'yakında'].map(sureOku), [5, 1, 10, 20, 0.06, 5, 2.5, undefined, NaN]);
   const k = new Set(['1', '2', '3']);
-  assert.deepEqual(baglariOku('1FS+50%;2FF;3FS-1 day', k).map((b) => [b.kod, b.bekleme, b.yuzde, b.farkli]), [['1', 0, 50, undefined], ['2', 0, undefined, true], ['3', -1, undefined, undefined]]);
+  assert.deepEqual(baglariOku('1FS+50%;2FF;3FS-1 day;2XX', k).map((b) => [b.kod, b.bekleme, b.yuzde, b.tur, b.farkli]), [['1', 0, 50, 'FS', undefined], ['2', 0, undefined, 'FF', undefined], ['3', -1, undefined, 'FS', undefined], ['2', 0, undefined, 'FS', true]]);
   assert.deepEqual(baglariOku('9FS+2 days', k).map((b) => b.kod)[0], '9FS+2', 'olmayan öncül sessizce atılmaz, doğrulamada adıyla görünür');
 });
