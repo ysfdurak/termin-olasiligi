@@ -57,6 +57,13 @@ test('iki ucu bitmiş beklemeli bağ düşmez: 2 + 7 + 5 = 14; bekleyen iş baş
   assert.equal(hepsiBitti(aktar([['A', 2, '', 1, 100], ['B', 5, '1FS+7 days']]).proje), false);
 });
 
+test('bekleme öncülün bitişinden sayılır, veri tarihinden değil: 5 gün beton (bitti) + 7 gün kuruma + 3 gün sökme = 15', () => {
+  const p = (durumTarihi?: string) => aktar([['Beton', 5, '', 1, 100], ['Sökme', 3, '1FS+7 days']], durumTarihi ? { durumTarihi } : {}).proje;
+  assert.equal(plan(p()), 15);
+  for (const g of ['2027-01-11', '2027-01-14', '2027-01-20']) assert.equal(plan(p(g)), 15, g);
+  assert.equal(plan(p('2027-01-26')), 19, 'bekleme çoktan doldu: sökme veri tarihinden (16 iş günü) sonra başlar');
+});
+
 test('veri tarihi bekleme payına sığmıyorsa "süre sığmıyor" denmez; işlerin kendisi sığmıyorsa denir', () => {
   const p = aktar([['A', 2, '', 1, 100], ['B', 5, '1FS+7 days', 1, 100]], { durumTarihi: '2027-01-15' }).proje; // 10 iş günü: 2 + 5 sığar
   assert.deepEqual(uyari(p), []); assert.equal(plan(p), 10, 'biten iş veri tarihinden sonra bitmiş olamaz');

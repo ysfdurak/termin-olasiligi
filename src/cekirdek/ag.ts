@@ -453,8 +453,9 @@ export function agKur(ham: Is[], gecenGun = 0, kaynakKisiti = false, bitenUst = 
   const bitUst = new Float64Array(n).fill(Infinity);
   isler.forEach((is, i) => {
     if (bittiMi(is)) bitUst[i] = bitenUst;
-    // Özet ucu iş değildir: veri tarihi onu değil, ardındaki işleri sınırlar
-    if (gecenGun > 0 && !bittiMi(is) && !ozetUcuMu(is)) {
+    // Ara satır (özet ucu, bekleme) iş değildir: veri tarihi onu değil, ardındaki işleri sınırlar. Bekleme öncülün
+    // bitişinden sayılır; veri tarihine itilince geçmiş günler yeniden sayılıyordu (28 Aralık 2026)
+    if (gecenGun > 0 && !bittiMi(is) && !araSatirMi(is)) {
       if (is.durum === 'devam') bitAlt[i] = gecenGun;
       else basAlt[i] = gecenGun;
     }
