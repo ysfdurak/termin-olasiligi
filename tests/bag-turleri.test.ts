@@ -6,7 +6,7 @@ import { dogrula } from '../src/cekirdek/ag.ts';
 import { kodDegistir } from '../src/cekirdek/duzenle.ts';
 import { csvOku, csvYaz, projedenSatirlar, sablonBasliklari, satirlardanProje } from '../src/cekirdek/ice-aktar.ts';
 import { onculleriOku, onculMetni } from '../src/cekirdek/ms-project.ts';
-import { deterministikPlan, simuleEt } from '../src/cekirdek/simulasyon.ts';
+import { deterministikPlan, simuleEt, yuzdelik } from '../src/cekirdek/simulasyon.ts';
 import type { Proje } from '../src/cekirdek/tipler.ts';
 
 const ust = { id: 'x', ad: 'Bağ', baslangic: '2027-01-04' };
@@ -112,4 +112,60 @@ test('bağ türü dışa aktarmada, yeniden içe aktarmada, kod değişiminde ve
 test('bağ bilgisi bozuk gelirse hesap çökmez, bağ "bitince başlar" sayılır', () => {
   const p = { ...ust, isler: [{ kod: 'A', ad: 'A', iyimser: 2, olasi: 2, kotumser: 2, onculler: [] }, { kod: 'B', ad: 'B', iyimser: 3, olasi: 3, kotumser: 3, onculler: ['A'], baglar: [{ oncul: 'A', tur: 'ZZ', bekleme: NaN }, null, { oncul: 'yok', tur: 'SS', bekleme: 1 }] }] } as unknown as Proje;
   assert.equal(deterministikPlan(p).toplam, 5);
+});
+
+test('özet satırı ÖNCÜL iken özetin bitişi en geç biten alt iştir: içteki SS, SF, FF-, FS- bağı onu erkene çekmez', () => {
+  // Faz: a 10 gün, b kısa ve a'ya bağlı; C (2 gün) Faz bitince başlar: 10 + 2. Yalnız b'yi beklemek 3-7 gün verirdi.
+  const faz = (b: [string, number, string, number], oncul = '1') => liste(['Faz', 0], ['a', 10, '', 2], b, ['C', 2, oncul]);
+  for (const bag of ['2SS', '2FS-8 days', '2SF+1 day', '2FF-5 days']) assert.equal(termin(faz(['b', 1, bag, 2])), 12, bag);
+  assert.equal(termin(faz(['b', 1, '2SS', 2], '1FF')), 10, 'özete FF: C, a ile birlikte biter');
+  assert.equal(termin(liste(['Faz1', 0], ['a', 10, '', 2], ['b', 1, '2SS', 2], ['Faz2', 0, '1'], ['c', 3, '', 2])), 13, 'özetten özete: 10 + 3');
+  assert.equal(termin(liste(['Faz', 0], ['a', 5, '', 2], ['İç', 0, '2SS', 2], ['b', 1, '', 3], ['C', 4, '1'])), 9, 'iç özetin SS bağı: 5 + 4');
+  // FF ve FS zinciri ucu tek işe indirir: liste gereksiz öncülle dolmaz
+  const ff = aktar(faz(['b', 3, '2FF', 2])).proje.isler.find((x) => x.ad === 'C')!;
+  assert.deepEqual(ff.onculler, ['3']);
+});
+
+test('özetin 30\'dan çok ucu varsa bağ düşmez, hata da olmaz: sıfır süreli tek satır araya girer', () => {
+  const alt = (n: number): [string, number, string, number][] => Array.from({ length: n }, (_, i) => [`iş ${i}`, i === 7 ? 20 : 1 + (i % 5), '', 2]);
+  for (const n of [30, 31, 65]) {
+    const r = aktar(liste(['Faz', 0], ...alt(n), ['C', 2, '1']));
+    assert.deepEqual(dogrula(r.proje).filter((x) => x.seviye === 'hata'), [], `${n} uç`);
+    assert.equal(deterministikPlan(r.proje).toplam, 22, `${n} uç: 20 + 2`);
+    assert.equal(r.proje.isler.some((x) => x.ad.startsWith('Faz (bitiş)')), n > 30, `${n} uç`);
+  }
+  // Kendi bağları ile üst özetten gelen bağ birlikte sınırı aşarsa da aynı
+  const birlikte = aktar(liste(['Faz', 0], ...alt(29), ['x', 3], ['y', 4], ['Faz2', 0, '1'], ['C', 2, '31,32', 2]));
+  assert.deepEqual(dogrula(birlikte.proje).filter((x) => x.seviye === 'hata'), []);
+  assert.equal(deterministikPlan(birlikte.proje).toplam, 22);
+  // Başa bağ (SS): 31 işin hepsi başladıktan 3 gün sonra. Biri X'ten (6 gün) sonra başlıyor: 6 + 3 + 14
+  const basa = aktar(liste(['X', 6], ['Faz', 0], ...alt(31).map(([ad, , , d], i): [string, number, string, number] => [ad, 1, i === 3 ? '1' : '', d]), ['C', 14, '2SS+3 days']));
+  assert.deepEqual(dogrula(basa.proje).filter((x) => x.seviye === 'hata'), []);
+  assert.equal(deterministikPlan(basa.proje).toplam, 23);
+  assert.equal(basa.farkliBaglar.length, 1, 'başlangıç yaklaşık diye söylenir');
+  // Elle yazılmış 31 öncül kısaltılmaz, hata olarak görünür
+  const elle = aktar(liste(...alt(31).map(([ad, s]): [string, number] => [ad, s]), ['C', 2, Array.from({ length: 31 }, (_, i) => i + 1).join(',')]));
+  assert.deepEqual(dogrula(elle.proje).filter((x) => x.seviye === 'hata').map((x) => x.kod), ['cok_oncul']);
+});
+
+test('özet satırına SF bağı özetin BAŞINA bağlanır', () => {
+  // Faz: a 5 → b 5. C (1 gün) SF+8: a başladıktan (0) 8 gün sonra biter; b'nin başına (5) bağlansa 13 olurdu
+  const r = aktar(liste(['Faz', 0], ['a', 5, '', 2], ['b', 5, '2', 2], ['C', 1, '1SF+8 days'], ['D', 4, '4']));
+  assert.deepEqual(r.proje.isler.find((x) => x.ad === 'C')!.onculler, ['2']);
+  assert.equal(deterministikPlan(r.proje).toplam, 12, '8 + 4');
+});
+
+test('SF bağında öncülün bolluğu kendi süresini de sayar (geri geçiş)', () => {
+  // A 2 gün; B (3 gün) A başladıktan en az 8 gün sonra biter; C 10 gün. A 2 gün oynasa da proje 10 gün: A kritik değil
+  const s = simuleEt(aktar(liste(['A', 2], ['B', 3, '1SF+8 days'], ['C', 10])).proje, { tur: 100 });
+  const kritik = Object.fromEntries(s.isler.map((x) => [x.kod, x.kritiklik]));
+  assert.deepEqual(kritik, { 1: 0, 2: 0, 3: 1 });
+});
+
+test('yüzdelik iki sıra arasında aradeğer verir', () => {
+  const d = Float64Array.of(10, 20, 40, 80);
+  assert.equal(yuzdelik(d, 0.5), 30, '20 ile 40\'ın ortası');
+  assert.ok(Math.abs(yuzdelik(d, 0.85) - 62) < 1e-9, '40 + 0,55 × 40');
+  assert.equal(yuzdelik(d, 0), 10);
+  assert.equal(yuzdelik(d, 1), 80);
 });
