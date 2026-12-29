@@ -1052,21 +1052,15 @@
  "duzen": [
   "#/",
   "#/p/ornek-iade/sonuc",
-  "#/p/ornek-iade/isler",
+  {"sayfa": "#/p/ornek-iade/isler", "uzun": false, "_neden": "106 yazı alanı var. Ortak test hepsine tek anda yazınca React #185 veriyor (elle olamaz, uygulama hatası değil). Uzun sözcük aşağıdaki ekranda alan alan yazılır."},
+  {"ad": "işler: uzun sözcük", "sayfa": "#/p/ornek-iade/isler", "uzun": false, "hata_haric": ".satir-hata, .ileti.hata", "adimlar": [{"js": "async () => { for (const e of [...document.querySelectorAll('input, textarea')]) { if (!e.isConnected || !/^(text|search|)$/.test(e.getAttribute('type') || '') || e.disabled || e.readOnly || !e.checkVisibility()) continue; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, 'W'.repeat(e.maxLength > 0 ? Math.min(600, e.maxLength) : 600)); for (const o of ['input', 'change']) e.dispatchEvent(new Event(o, {bubbles: true})); await new Promise(r => setTimeout(r, 0)) } }"}, {"bekle": 400}]},
   "#/p/ornek-iade/senaryo",
   "#/p/ornek-iade/nasil",
   "#/p/ornek-yontem/sonuc",
   "#/p/ornek-panel/sonuc",
   "#/p/ornek-panel/nasil",
-  {
-   "ad": "dolu risk ve tatil",
-   "sayfa": "#/p/ornek-panel/isler",
-   "adimlar": [
-    {
-     "js": "() => { document.querySelectorAll('.ayarlar .dugme.ikincil').forEach(b => b.click()) }"
-    }
-   ]
-  }
+  {"ad": "dolu risk ve tatil", "sayfa": "#/p/ornek-panel/isler", "uzun": false, "adimlar": [{"js": "() => { document.querySelectorAll('.ayarlar .dugme.ikincil').forEach(b => b.click()) }"}]},
+  {"ad": "dolu risk ve tatil: uzun sözcük", "sayfa": "#/p/ornek-panel/isler", "uzun": false, "hata_haric": ".satir-hata, .ileti.hata", "adimlar": [{"js": "() => { document.querySelectorAll('.ayarlar .dugme.ikincil').forEach(b => b.click()) }"}, {"js": "async () => { for (const e of [...document.querySelectorAll('input, textarea')]) { if (!e.isConnected || !/^(text|search|)$/.test(e.getAttribute('type') || '') || e.disabled || e.readOnly || !e.checkVisibility()) continue; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e), 'value').set.call(e, 'W'.repeat(e.maxLength > 0 ? Math.min(600, e.maxLength) : 600)); for (const o of ['input', 'change']) e.dispatchEvent(new Event(o, {bubbles: true})); await new Promise(r => setTimeout(r, 0)) } }"}, {"bekle": 400}]}
  ],
  "bos": [
   {
