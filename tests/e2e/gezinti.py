@@ -10,6 +10,11 @@ CIKTI = Path(os.environ.get('EKRAN_KLASORU', tempfile.mkdtemp(prefix='termin-ekr
 CIKTI.mkdir(parents=True, exist_ok=True)
 
 
+# Tarayıcının saati sabit: beklenen tarihler sabit yazılı. Gerçek saatle 28 Aralık 2026'da başlayan örnek proje ertesi gün
+# "geçmişte başlamış" sayıldı, uygulama haklı olarak veri tarihi sordu ve test ana dalda da kırmızıya düştü (29 Aralık 2026).
+SAAT = '2026-12-21T10:00:00+03:00'
+
+
 def bos_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 
@@ -47,6 +52,7 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(**({'executable_path': os.environ['CHROME_PATH']} if os.environ.get('CHROME_PATH') else {}))
         c = b.new_context(viewport={'width': 1280, 'height': 900}, locale='tr-TR', accept_downloads=True)
+        c.clock.set_fixed_time(SAAT)
         pg = sayfa_ac(c)
         pg.goto(B + '/')
         pg.wait_for_selector('.proje-kart')
@@ -185,6 +191,7 @@ try:
 
         # Telefon
         c = b.new_context(viewport={'width': 390, 'height': 844}, locale='tr-TR', is_mobile=True, has_touch=True)
+        c.clock.set_fixed_time(SAAT)
         pg = sayfa_ac(c)
         pg.goto(B + '/#/p/ornek-panel/sonuc')
         pg.wait_for_selector('.yuzdelik b')
