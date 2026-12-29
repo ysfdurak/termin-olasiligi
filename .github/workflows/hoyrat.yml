@@ -29,7 +29,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
           pip install playwright==1.55.0
-          python -m playwright install --with-deps chromium
+          python -m playwright install chromium
       - name: Hoyrat
         run: |
           PORT=8082 node server/index.ts > hoyrat.log 2>&1 &
