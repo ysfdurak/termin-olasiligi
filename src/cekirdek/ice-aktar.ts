@@ -3,7 +3,7 @@
 // Bu bir güven sınırıdır: her değer tür, uzunluk ve aralık denetiminden geçer; hatalı satır projeyi bozmaz,
 // doğrulama bulgusu olarak görünür.
 import { bittiMi, SINIR, tarihGecerli } from './ag.ts';
-import { baslikAnahtari, csvYaz as tabloYaz, IceAktarmaHatasi, metinCoz as paketMetinCoz, tabloOku } from './ice-aktarma.mjs';
+import { baslikAnahtari, csvYaz as tabloYaz, IceAktarmaHatasi, metinCoz as paketMetinCoz, tabloOku, uyariMetni } from './ice-aktarma.mjs';
 import { ARALIK_SINIRI, bagEkle, baglariOku, gunAdiAt, onculMetni, ozetBul, sureOku, VARSAYILAN_ARALIK, type Bag, type TahminAraligi } from './ms-project.ts';
 import { isGunuSay } from './takvim.ts';
 import { BEKLEME, OZET_UCU, type BagTuru, type Durum, type Is, type Proje } from './tipler.ts';
@@ -53,6 +53,8 @@ export class DosyaHatasi extends Error {
 const PAKET_HATASI: Record<string, [string, string]> = {
   xls: ['eski_xls', 'Eski .xls biçimi okunamaz; .xlsx ya da CSV olarak kaydedin.'],
   'bayt-siniri': ['buyuk', 'Dosya çok büyük (en çok 2 MB).'],
+  'kapanmayan-tirnak': ['tirnak', 'Açılan bir tırnak dosyanın sonuna kadar kapanmıyor; dosya okunmadı.'],
+  'baslik-uyusmuyor': ['baslik_uyusmuyor', 'Satırların çoğunda başlıktakinden fazla sütun var; dosya okunmadı.'],
   'satir-siniri': ['cok_satir', `En çok ${SATIR_SINIRI} iş içe aktarılabilir.`],
 };
 /** Paketin hatasını bu projenin iletisine çevirir. */
@@ -416,10 +418,18 @@ function baglariYaz(isler: Is[], baglar: Map<Is, Bag[]>, satirIsi: Map<number, I
  * "Örnek …" adlı iş atlanmaz: "Örnek üretimi" gerçek bir iş olabilir. Uzun hücre atılmaz, satirlardanProje sınıra kısaltır.
  */
 export function csvOku(metin: string): Record<string, string>[] {
-  if (!metin.trim()) return [];
+  return csvOkuAyrintili(metin).satirlar;
+}
+
+/**
+ * csvOku + okuyucunun uyarıları. Alınmayan satır projeden düşen iştir: bitiş tarihi olduğundan erken çıkar, bu yüzden ekran ve
+ * MCP uyarıyı her zaman gösterir (29 Aralık 2026).
+ */
+export function csvOkuAyrintili(metin: string, dil: 'tr' | 'en' = 'tr'): { satirlar: Record<string, string>[]; uyarilar: string[] } {
+  if (!metin.trim()) return { satirlar: [], uyarilar: [] };
   try {
     const t = tabloOku(metin, { alanlar: ESLER, enCokBayt: METIN_SINIRI, enCokSatir: SATIR_SINIRI, ornekDenetimi: false, enUzunHucre: Infinity });
-    return t.satirlar.map((s) => Object.fromEntries(t.basliklar.map((b, i) => [b, s.hucreler[i]])));
+    return { satirlar: t.satirlar.map((s) => Object.fromEntries(t.basliklar.map((b, i) => [b, s.hucreler[i]]))), uyarilar: t.uyarilar.map((u) => uyariMetni(u, dil)) };
   } catch (e) {
     return cevir(e);
   }
