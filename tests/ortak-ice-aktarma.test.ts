@@ -1,7 +1,7 @@
 // Ortak içe aktarma paketine geçiş (ysfdurak.com/sablonlar/ice-aktarma, paket 1). Her örnek eski okuyucuda yanlış okunuyordu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { csvOku, csvYaz, metinCoz, satirlardanProje } from '../src/cekirdek/index.ts';
+import { csvOku, csvOkuAyrintili, csvYaz, metinCoz, satirlardanProje } from '../src/cekirdek/index.ts';
 
 const UST = { id: 'x', ad: 'x', baslangic: '2026-12-01' };
 const proje = (csv: string) => satirlardanProje(csvOku(csv), UST);
@@ -27,4 +27,14 @@ test('1.500 hâlâ uyarıyla ondalık okunur (19 Aralık davranışı değişmed
   const r = proje('kod;ad;iyimser;olasi;kotumser\nA;x;1;1.500;3\n');
   assert.equal(r.proje.isler[0].olasi, 1.5);
   assert.equal(r.belirsizSayi, '1.500');
+});
+
+test('alınmayan satır söylenir, kapanmayan tırnak dosyayı durdurur: düşen iş bitişi erken gösterirdi (29 Aralık 2026)', () => {
+  const bas = 'kod;ad;iyimser;olasi;kotumser\n';
+  const r = csvOkuAyrintili(bas + 'A;Kazı;1;2;3\nB;Ka;lıp;1;2;3\nC;Beton;1;2;3\n');
+  assert.equal(r.satirlar.length, 2);
+  assert.match(r.uyarilar.join(' '), /satır 3/);
+  assert.match(csvOkuAyrintili(bas + 'A;Kazı;1;2;3\nB;Ka;lıp;1;2;3\nC;Beton;1;2;3\n', 'en').uyarilar.join(' '), /row 3/);
+  assert.throws(() => csvOku(bas + 'A;"Kazı;1;2;3\nB;Kalıp;1;2;3\n'), (e: { kod?: string }) => e.kod === 'tirnak');
+  assert.deepEqual(csvOkuAyrintili(bas + 'A;Kazı;1;2;3\n').uyarilar, []);
 });

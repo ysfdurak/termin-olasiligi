@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { csvOku, DosyaHatasi, METIN_SINIRI, metinCoz, satirlardanProje } from '../../cekirdek/ice-aktar.ts';
+import { csvOkuAyrintili, DosyaHatasi, METIN_SINIRI, metinCoz, satirlardanProje } from '../../cekirdek/ice-aktar.ts';
 import { dogrula, hataVar } from '../../cekirdek/ag.ts';
 import { ARALIK_SINIRI, VARSAYILAN_ARALIK } from '../../cekirdek/ms-project.ts';
 import { bugun, ilkIsGunu } from '../../cekirdek/takvim.ts';
@@ -84,14 +84,14 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
     if (!f) return;
     if (f.size > DOSYA_SINIRI) return setIleti({ hata: true, metin: t('dosya_buyuk', { mb: 5 }) });
     try {
-      let satirlar;
+      let satirlar, okumaUyarilari = [];
       const bayt = new Uint8Array(await f.arrayBuffer());
       // Dosya türü uzantıdan değil içerikten: .xlsx bir zip arşividir ("PK" ile başlar)
       if (bayt[0] === 0x50 && bayt[1] === 0x4b) satirlar = xlsxOku(bayt);
       else if (bayt[0] === 0xd0 && bayt[1] === 0xcf) throw new DosyaHatasi('eski_xls', 'eski .xls biçimi');
       else {
         if (f.size > METIN_SINIRI) return setIleti({ hata: true, metin: t('dosya_buyuk', { mb: 2 }) });
-        satirlar = csvOku(metinCoz(bayt));
+        ({ satirlar, uyarilar: okumaUyarilari } = csvOkuAyrintili(metinCoz(bayt), dil));
       }
       const ad = f.name.replace(/\.(xlsx|csv|txt)$/i, '').slice(0, 80);
       const ust = { id: yeniKimlik(), ad, baslangic: ilkIsGunu(bugun()), dil };
@@ -99,7 +99,7 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
       if (r.dosyaBaslangici) r.proje.baslangic = r.dosyaBaslangici;
       // Başlamış projede başlangıç bugün olamaz: boş bırakılır ki kullanıcı gerçek tarihi yazsın
       if (r.proje.isler.some((is) => is.durum === 'bitti' || is.durum === 'devam')) Object.assign(r.proje, { baslangic: r.dosyaBaslangici ?? '', durumTarihi: bugun() });
-      setAktarma({ ...r, satirlar, ust, istenen: VARSAYILAN_ARALIK });
+      setAktarma({ ...r, satirlar, okumaUyarilari, ust, istenen: VARSAYILAN_ARALIK });
       olay('excel_yukle');
     } catch (err) {
       setIleti({ hata: true, metin: t('dosya_okunamadi', { e: hataMetni(err) }) });
@@ -218,6 +218,11 @@ function AktarmaOnizleme({ r, vazgec, tamam, degis, aralikDegis }) {
           .map(([alan, baslik]) => `${t(alanAd[alan])} ← "${baslik}"`)
           .join(', ')}
       </p>
+      {r.okumaUyarilari.map((u) => (
+        <p key={u} className="ileti hata">
+          {u}
+        </p>
+      ))}
       {r.eksik.length > 0 && <p className="ileti hata">{t('aktarma_eksik', { s: r.eksik.map((a) => t(alanAd[a])).join(', ') })}</p>}
       {r.aralik && (
         <fieldset className="aktarma-aralik">

@@ -8,7 +8,7 @@ import { RESOURCE_MIME_TYPE, registerAppResource, registerAppTool } from '@model
 import { z } from 'zod';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
-  ARALIK_SINIRI, DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOku, dogrula, hataVar, hepsiBitti, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR, sayilanResmiTatiller,
+  ARALIK_SINIRI, DosyaHatasi, bitisTarihi, bulguMetni, bugun, csvOkuAyrintili, dogrula, hataVar, hepsiBitti, ilkIsGunu, isGunuSay, ornekProjeler, riskSirasi, satirlardanProje, senaryoDeneAdim, simuleEtAdim, tahminSapmasi, tamponOnerisi, SINIR, sayilanResmiTatiller,
 } from '../src/cekirdek/index.ts';
 import type { Proje, Sonuc } from '../src/cekirdek/index.ts';
 
@@ -264,9 +264,11 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
         let proje: Proje;
         const notlar: string[] = [];
         if (a.csv) {
-          const r = satirlardanProje(csvOku(a.csv), { ...ust, dil: a.dil }, a.aralik);
+          const { satirlar, uyarilar: okuma } = csvOkuAyrintili(a.csv, a.dil);
+          const r = satirlardanProje(satirlar, { ...ust, dil: a.dil }, a.aralik);
           if (r.eksik.length) throw new KullaniciHatasi(`Zorunlu sütun bulunamadı: ${r.eksik.join(', ')}. Bulunan eşleşmeler: ${JSON.stringify(r.eslesen)}`);
           proje = r.proje;
+          notlar.push(...okuma);
           if (!a.baslangic && r.dosyaBaslangici) proje.baslangic = r.dosyaBaslangici;
           if (r.aralik) notlar.push(`Dosyada tek süre var: olası sayıldı, iyimser %${r.aralik.alt} kısa, kötümser %${r.aralik.ust} uzun önerildi. Bu aralık varsayımdır; kullanıcıya söyleyin.`);
           if (r.beklemeler) notlar.push(`Bekleme süreli ${r.beklemeler} bağ, sabit süreli bekleme işi olarak eklendi.`);
