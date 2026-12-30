@@ -15,7 +15,7 @@
 
 PERT + Monte Carlo · merge bias that classic PERT misses · sensitivity and criticality · what-if with the same random numbers · Excel/CSV import · remote MCP `https://termin.ysfdurak.com/mcp`
 
-**→ [English summary](#english)** · Türkçe açıklama aşağıda.
+**→ [English summary](#english)** · [Known limits](#known-limits) · [Test on real projects](#test-on-real-projects-dslib) · Türkçe açıklama aşağıda.
 
 ---
 
@@ -115,7 +115,22 @@ olaylar **ortak risk** olarak girilir. **Kaynak kısıtı** isteğe bağlıdır:
 kritikliğe göre sıraya girer (boşluk doldurma yok, sonuç biraz kötümser olabilir); kapalıyken çakışan
 işler uyarı verir. Takvim hafta sonlarını ve projeye girilen **tatil** günlerini atlar; resmî tatil
 girilmemişse sonuç ekranı "1 resmî tatil iş günü sayıldı" der ve tek düğmeyle çıkarır (bayramlar 2026–2030, Diyanet takvimi). Biten işlerdeki tahmin sapması
-gösterilir; tahminler kendiliğinden düzeltilmez. **Kötümser tamponu** (Aralık 2026): biten işlerde gerçekleşen / kötümser oranının %90'lık değeri önerilir (kötümseri aşan iş en fazla %10 olsun diye); kategori tamponu sert 10 iş eşiği yerine n/(n+10) ağırlıkla genel tampona büzülür. "Kalibre edilmiş tahminle dene" bunu bitmemiş işlere senaryo olarak uygular, kayıtlı tahminler değişmez. Domino görünümü V3'te. **Kalibrasyon göstergesi** (Aralık 2026, denetim GH-034): biten işlerin gerçek süresinin iyimser–kötümser aralığına düşme oranı gösterilir; 10'dan az biten işte "belirsizlik gösterilenden büyük olabilir", oran düşükse "aralıklar dar, olasılıklar iyimser" uyarısı çıkar. Geçmiş proje verisiyle geri test V2'de.
+gösterilir; tahminler kendiliğinden düzeltilmez. **Kötümser tamponu** (Aralık 2026): biten işlerde gerçekleşen / kötümser oranının %90'lık değeri önerilir (kötümseri aşan iş en fazla %10 olsun diye); kategori tamponu sert 10 iş eşiği yerine n/(n+10) ağırlıkla genel tampona büzülür. "Kalibre edilmiş tahminle dene" bunu bitmemiş işlere senaryo olarak uygular, kayıtlı tahminler değişmez. Domino görünümü V3'te. **Kalibrasyon göstergesi** (Aralık 2026, denetim GH-034): biten işlerin gerçek süresinin iyimser–kötümser aralığına düşme oranı gösterilir; 10'dan az biten işte "belirsizlik gösterilenden büyük olabilir", oran düşükse "aralıklar dar, olasılıklar iyimser" uyarısı çıkar. 
+
+### Gerçek projelerle sınama (DSLIB)
+
+Aralık 2026'da kötümser tamponu, Ghent Üniversitesi'nin açık proje verisinde (DSLIB v4.1) denendi. Her projenin biten işlerinin
+ilk yarısıyla kalibrasyon yapıldı, kalanı simüle edildi; yeterli verisi olan 105 projede "%85" tarihinin ne sıklıkla tuttuğuna bakıldı:
+
+| Yöntem | %85 tarihi tuttu |
+| --- | --- |
+| Kalibrasyon yok (planın ±%20'si) | %49 |
+| Bu programın kuralı | %69 |
+| Yayımlanmış kalibrasyon yöntemleri (S1–S4 ve istatistiksel bölme) | %89–90 |
+
+Yani program, az veriyle öğrenirken **hâlâ fazla iyimser**; yayımlanmış yöntemler belirgin biçimde daha iyi ve programda henüz yok.
+Veride üç noktalı tahmin olmadığı için her iş planın ±%20'siyle başladı.
+Projelerin çoğu inşaat; 105 projede oran 6–9 puan oynayabilir. Kaynaklar İngilizce bölümde.
 
 ## Güvenlik
 
@@ -148,7 +163,30 @@ Plans are usually built by adding up the most likely durations. That ignores unc
 - **Import:** task name and three estimates are required; Turkish and English headers are recognised. Files are read in the browser; projects stay in that browser.
 - **MCP:** the same core as a stateless MCP server, remote at `https://termin.ysfdurak.com/mcp` (no sign-in) or local over stdio (`npm ci && npm run build && npm run mcp:stdio`). Tools: `ornek_projeler`, `proje_yukle`, `bitis_olasiligi`, `en_riskli_isler`, `senaryo_dene`, `is_tahmini_guncelle`.
 
-Results are only as good as the estimates. Task durations are drawn independently; events that delay several tasks together are entered as shared risks.
+### Known limits
+
+- Results are only as good as the three estimates.
+- Task durations are drawn independently. Events that delay several tasks together must be entered as shared risks; there is no correlation coefficient.
+- Calibration uses only the finished tasks of the same project. It widens the pessimistic estimate by one factor (the 90th percentile of actual / pessimistic, with small categories pulled towards the overall value) and ignores how the ratios are distributed. It is offered as a scenario; saved estimates never change by themselves.
+- Resource limits are optional: tasks of the same owner are put in order of criticality without filling gaps, so the result can be slightly pessimistic.
+- A task in progress uses its total duration; there is no "remaining days" field.
+- Built-in public holidays cover Türkiye only; other holidays are entered by hand.
+
+### Test on real projects (DSLIB)
+
+In December 2026 the calibration rule was tested on DSLIB v4.1, the open project library of Ghent University. For each project, the first half of the finished tasks was used for calibration and the rest was simulated. 105 projects had enough data. How often did the project finish by its "85%" date?
+
+| Method | 85% date held |
+| --- | --- |
+| No calibration (±20% around the plan) | 49% |
+| Rule in Deadline Odds | 69% |
+| Published calibration procedures (S1 to S4, and statistical partitioning) | 89–90% |
+
+So with little history the program is **still too optimistic**, and the published procedures do clearly better. They are not in the program yet. Most of the projects are construction projects, and with 105 projects a rate can move by about 6 to 9 points.
+
+DSLIB has no three-point estimates, so every task started with ±20% around its planned duration. The procedures were written from their description in the 2019 paper; any mistake in them is mine.
+
+Source of the procedures: Vanhoucke and Batselier (2019), *Entropy* 21(10), 952, [doi:10.3390/e21100952](https://doi.org/10.3390/e21100952). Data: Batselier and Vanhoucke (2015), [doi:10.1016/j.ijproman.2014.09.004](https://doi.org/10.1016/j.ijproman.2014.09.004).
 
 ## Lisans
 
