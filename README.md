@@ -126,7 +126,8 @@ ilk yarısıyla kalibrasyon yapıldı, kalanı simüle edildi; yeterli verisi ol
 | --- | --- |
 | Kalibrasyon yok (planın ±%20'si) | %49 |
 | Bu programın kuralı | %69 |
-| Yayımlanmış kalibrasyon yöntemleri (S1–S4 ve istatistiksel bölme) | %89–90 |
+| Yayımlanmış kalibrasyon yöntemleri (S1–S4 ve istatistiksel bölme, 2019) | %89–90 |
+| İşleri proje evresine göre de gruplayan 2026 sürümü | %87 |
 
 Yani program, az veriyle öğrenirken **hâlâ fazla iyimser**; yayımlanmış yöntemler belirgin biçimde daha iyi ve programda henüz yok.
 Veride üç noktalı tahmin olmadığı için her iş planın ±%20'siyle başladı.
@@ -180,13 +181,14 @@ In December 2026 the calibration rule was tested on DSLIB v4.1, the open project
 | --- | --- |
 | No calibration (±20% around the plan) | 49% |
 | Rule in Deadline Odds | 69% |
-| Published calibration procedures (S1 to S4, and statistical partitioning) | 89–90% |
+| Published calibration procedures (S1 to S4, and statistical partitioning, 2019) | 89–90% |
+| The 2026 version, which also groups tasks by project stage | 87% |
 
 So with little history the program is **still too optimistic**, and the published procedures do clearly better. They are not in the program yet. Most of the projects are construction projects, and with 105 projects a rate can move by about 6 to 9 points.
 
-DSLIB has no three-point estimates, so every task started with ±20% around its planned duration. The procedures were written from their description in the 2019 paper; any mistake in them is mine.
+DSLIB has no three-point estimates, so every task started with ±20% around its planned duration. The procedures were written from their descriptions in the papers; any mistake in them is mine. Other readings of the 2026 rules gave 78% to 87%.
 
-Source of the procedures: Vanhoucke and Batselier (2019), *Entropy* 21(10), 952, [doi:10.3390/e21100952](https://doi.org/10.3390/e21100952). Data: Batselier and Vanhoucke (2015), [doi:10.1016/j.ijproman.2014.09.004](https://doi.org/10.1016/j.ijproman.2014.09.004).
+Sources of the procedures: Vanhoucke and Batselier (2019), *Entropy* 21(10), 952, [doi:10.3390/e21100952](https://doi.org/10.3390/e21100952); Song, Song, Browning and Vanhoucke (2026), *European Journal of Operational Research* 328(2), 646–667, [doi:10.1016/j.ejor.2025.06.007](https://doi.org/10.1016/j.ejor.2025.06.007). Data: Batselier and Vanhoucke (2015), [doi:10.1016/j.ijproman.2014.09.004](https://doi.org/10.1016/j.ijproman.2014.09.004).
 
 ## Lisans
 

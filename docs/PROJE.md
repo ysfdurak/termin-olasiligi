@@ -375,7 +375,7 @@ sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör
 
 ## 9. Bilinen sınırlar ve sonraki adımlar
 
-- **Gerçek projelerle sınama (30 Aralık 2026):** DSLIB'in 105 projesinde, projenin ilk yarısından öğrenince "%85" tarihi programın kuralıyla %69, yayımlanmış kalibrasyon yöntemleriyle (S1–S4, istatistiksel bölme) %89–90 tuttu; kalibrasyonsuz %49. Program tek katsayıyla kötümseri genişletir, oranların dağılımına bakmaz. Fikir: S1–S4'ü kalibrasyon seçeneği olarak eklemek.
+- **Gerçek projelerle sınama (30 Aralık 2026):** DSLIB'in 105 projesinde, projenin ilk yarısından öğrenince "%85" tarihi programın kuralıyla %69, yayımlanmış kalibrasyon yöntemleriyle (S1–S4, istatistiksel bölme) %89–90, 2026 sürümüyle (evreye göre gruplama) %87 tuttu; kalibrasyonsuz %49. Program tek katsayıyla kötümseri genişletir, oranların dağılımına bakmaz. Fikir: S1–S4'ü kalibrasyon seçeneği olarak eklemek.
 - İş süreleri bağımsız çekilir; birlikte kayan işler ortak risk olarak girilmeli (V2). Korelasyon katsayısı yok.
 - Kaynak kısıtı isteğe bağlı ve boşluk doldurmaz (biraz kötümser); kısmi kapasite yok.
 - Resmî tatiller düğmeyle ya da sonuç ekranındaki uyarıdan girilir; bayram tarihleri 2026–2030, yarım gün arife ve vardiya yok. Yalnız Türkiye takvimi bilinir. "Devam eden" iş toplam süresiyle hesaplanır; veri tarihi onun bugünden önce bitmesini
