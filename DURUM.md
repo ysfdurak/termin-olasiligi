@@ -10,7 +10,7 @@ Her sürümde ya da doğrulamada güncellenir; `tools/durum-kontrol.mjs` CI'da t
 | **Test** | `typecheck` → derleme → `npm test` → `npm run test:e2e` → `tests/ekran/ekran_testleri.py`; haftalık `tests/ekran/hoyrat.py` |
 | **Demo** | https://termin.ysfdurak.com/ |
 | **Yayın** | VPS, Docker Compose + Caddy (ters vekil); elle `docker compose up -d` |
-| **Bilinen sınır** | Geçmiş proje verisiyle kalibre edilmedi; sapma göstergesi bunu ekranda söyler. |
+| **Bilinen sınır** | Az veriyle öğrenirken fazla iyimser: DSLIB'in 105 gerçek projesinde "%85" tarihi %69 tuttu (README, Gerçek projelerle sınama). Sapma göstergesi az veride ekranda uyarır. |
 | **Sonraki adım** | Belirli bir iş yok; haftalık güncellik taramasında gözden geçirilir. |
 
 Commit bilgisi bilerek bu tabloda yok: belge kendi commit'ini yazamaz; doğrulanan commit, CI çalıştırmasının özetinde görünür.
