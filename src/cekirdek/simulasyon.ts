@@ -104,7 +104,8 @@ export function* simuleEtAdim(p: Proje, secenek?: SimSecenek, adim = Infinity): 
   let sy = 0;
   let syy = 0;
   let ornekTur: TekTur | null = null;
-  const eklenen: NonNullable<TekTur['eklenen']> = {};
+  // Anahtar kullanıcının iş kodudur: "constructor" gibi bir kod Object'in kendi özelliğine denk gelmesin
+  const eklenen: NonNullable<TekTur['eklenen']> = Object.create(null);
 
   for (let k = 0; k < tur; k++) {
     for (let i = 0; i < n; i++) sure[i] = ag.sabit[i] ? ag.a[i] : pertCek(ag.a[i], ag.m[i], ag.b[i], r, z);
@@ -151,7 +152,7 @@ export function* simuleEtAdim(p: Proje, secenek?: SimSecenek, adim = Infinity): 
         o.baslangic[ag.kod[i]] = es[i];
         o.bitis[ag.kod[i]] = ef[i];
       }
-      if (Object.keys(eklenen).length) o.eklenen = eklenen;
+      if (Object.keys(eklenen).length) o.eklenen = { ...eklenen };
       if (tampon) {
         o.bekledigi = {};
         for (let i = 0; i < n; i++) {

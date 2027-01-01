@@ -9,7 +9,9 @@ import { DosyaHatasi } from '../cekirdek/ice-aktar.ts';
 import { bugun } from '../cekirdek/takvim.ts';
 
 const ANAHTAR = 'termin.v1';
-export const YEDEK_SINIRI = 2 * 1024 * 1024;
+// Tarayıcı kaydı en çok ~5 milyon karakterdir; yedeği girintiyle yazılınca birkaç katına çıkar. Sınır, uygulamanın verdiği hiçbir yedeği geri çevirmez.
+export const YEDEK_SINIRI = 50 * 1024 * 1024;
+const YEDEK_PROJE = 5000;
 const KOD = /^[\p{L}\p{N}._-]{1,20}$/u;
 
 function oku() {
@@ -151,7 +153,7 @@ export function kaydet(onceki, yeni) {
 
 /** Yedek dosyası (JSON) → projeler. Hata metni fırlatır. */
 export function yedektenOku(metin, yeniKimlik) {
-  if (metin.length > YEDEK_SINIRI) throw new DosyaHatasi('buyuk', '2 MB', '2');
+  if (metin.length > YEDEK_SINIRI) throw new DosyaHatasi('buyuk', '50 MB', '50');
   let j;
   try {
     j = JSON.parse(metin);
@@ -160,7 +162,7 @@ export function yedektenOku(metin, yeniKimlik) {
   }
   const liste = Array.isArray(j?.projeler) ? j.projeler : Array.isArray(j?.isler) ? [j] : null;
   if (!liste) throw new DosyaHatasi('yedek_bicim', 'projeler');
-  if (liste.length > 50) throw new DosyaHatasi('yedek_cok', '> 50');
+  if (liste.length > YEDEK_PROJE) throw new DosyaHatasi('yedek_cok', `> ${YEDEK_PROJE}`);
   const sonuc = liste.map((p) => projeTemizle(p, yeniKimlik)).filter(Boolean);
   for (const p of sonuc) for (const is of p.isler) if (is.kod && !KOD.test(is.kod)) is.kod = is.kod.replace(/[^\p{L}\p{N}._-]/gu, '').slice(0, 20) || 'X';
   if (!sonuc.length) throw new DosyaHatasi('yedek_bicim', '0');

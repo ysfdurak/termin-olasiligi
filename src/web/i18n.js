@@ -251,6 +251,8 @@ const S = {
     sorun_yok_uyari: 'Hata yok, {n} uyarı aşağıda. Sonuç sekmesi güncel.',
     veri_tarihi_gerek_bitti: 'Bütün işler bitmiş ama gerçekleşen süreler projenin bitişini bugünden sonraya düşürüyor. Bugünün tarihini yaz; sığmayan süre ayrıca gösterilir.',
     is_silindi: '{kod} silindi.',
+    is_geri_oncul: '{kod} geri geldi ama öncülü {onc} listede yok: silinmiş ya da kodu değişmiş. {kod} için öncülü yeniden yaz; yoksa ilk günden başlar.',
+    is_geri_ardil: '{kod} işini bekleyen {liste} listede yok: silinmiş ya da kodu değişmiş. Gerekiyorsa o işin öncülüne {kod} yaz.',
     is_silindi_ardil: '{kod} silindi; {liste} artık onu beklemiyor.',
     is_silindi_baglandi: '{kod} silindi; {liste} artık {onc} bitince başlıyor.',
     risk_silindi: '{kod} silindi.',
@@ -296,7 +298,7 @@ const S = {
     dh_bilinmeyen: 'dosya beklenen biçimde değil.',
     dh_yedek_json: 'JSON olarak okunamadı.',
     dh_yedek_bicim: 'içinde proje bulunamadı.',
-    dh_yedek_cok: 'en çok 50 proje yüklenebilir.',
+    dh_yedek_cok: 'en çok 5.000 proje yüklenebilir.',
   },
   en: {
     marka: 'Deadline Odds',
@@ -541,6 +543,8 @@ const S = {
     sorun_yok_uyari: 'No errors, {n} warnings below. The result tab is up to date.',
     veri_tarihi_gerek_bitti: 'All tasks are done, but the actual durations put the finish after today. Enter today’s date; durations that do not fit are listed.',
     is_silindi: '{kod} deleted.',
+    is_geri_oncul: '{kod} is back, but its predecessor {onc} is not in the list: it was deleted or its code changed. Enter the predecessor of {kod} again; otherwise it starts on day one.',
+    is_geri_ardil: '{liste}, which waited for {kod}, is not in the list: it was deleted or its code changed. If needed, add {kod} as its predecessor.',
     is_silindi_ardil: '{kod} deleted; {liste} no longer wait for it.',
     is_silindi_baglandi: '{kod} deleted; {liste} now start after {onc}.',
     risk_silindi: '{kod} deleted.',
@@ -586,7 +590,7 @@ const S = {
     dh_bilinmeyen: 'the file is not in the expected format.',
     dh_yedek_json: 'could not be read as JSON.',
     dh_yedek_bicim: 'no project found in it.',
-    dh_yedek_cok: 'at most 50 projects can be restored.',
+    dh_yedek_cok: 'at most 5,000 projects can be restored.',
   },
 };
 

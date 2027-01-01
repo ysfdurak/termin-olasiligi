@@ -119,7 +119,7 @@ export function Projeler({ ornekler, kendi, degisenOrnek, projeEkle, projeSil, o
     e.target.value = '';
     setIleti(null);
     if (!f) return;
-    if (f.size > YEDEK_SINIRI) return setIleti({ hata: true, metin: t('dosya_buyuk', { mb: 2 }) });
+    if (f.size > YEDEK_SINIRI) return setIleti({ hata: true, metin: t('dosya_buyuk', { mb: 50 }) });
     try {
       const liste = yedektenOku(await f.text(), yeniKimlik);
       const varolan = new Set(kendi.map((p) => p.id));
