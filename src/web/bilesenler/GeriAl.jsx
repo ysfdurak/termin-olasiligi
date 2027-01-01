@@ -9,9 +9,11 @@ export function GeriAl({ metin, geriAl, kapat }) {
       {metin && (
         <p className="ileti geri-al">
           <span>{metin}</span>
-          <button type="button" className="dugme metin" onClick={geriAl}>
-            {t('geri_al')}
-          </button>
+          {geriAl && (
+            <button type="button" className="dugme metin" onClick={geriAl}>
+              {t('geri_al')}
+            </button>
+          )}
           <button type="button" className="kapat" aria-label={t('kapat')} onClick={kapat}>
             ×
           </button>

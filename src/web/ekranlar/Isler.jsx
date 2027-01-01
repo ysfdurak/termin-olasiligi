@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SINIR } from '../../cekirdek/ag.ts';
-import { isGeriAl, isSil, kayitKodu, kodDegistir } from '../../cekirdek/duzenle.ts';
+import { geriAlEksik, isGeriAl, isSil, kayitKodu, kodDegistir } from '../../cekirdek/duzenle.ts';
 import { hamSayi } from '../bicim.js';
 import { sayiOku } from '../../cekirdek/ice-aktar.ts';
 import { onculleriOku, onculMetni } from '../../cekirdek/ms-project.ts';
@@ -89,7 +89,7 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste, tatilTaslak, 
     setEskiKod((m) => ({ ...m, [i]: undefined }));
     const eski = eskiKod[i];
     if (yeni !== proje.isler) {
-      setSilinen((s) => s && { ...s, kayit: kayitKodu(s.kayit, eski, yeni[i].kod) });
+      setSilinen((s) => (s?.kayit ? { ...s, kayit: kayitKodu(s.kayit, eski, yeni[i].kod) } : s));
       islerGuncelle(yeni);
     }
   };
@@ -110,6 +110,13 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste, tatilTaslak, 
       const d = govde.current?.querySelectorAll('.sil') || [];
       d[Math.min(i, d.length - 1)]?.focus();
     });
+  };
+  const geriAl = () => {
+    const { kayit } = silinen;
+    const { oncul, ardil } = geriAlEksik(proje, kayit);
+    setEskiKod({});
+    guncelle(isGeriAl(proje, kayit));
+    setSilinen(oncul.length || ardil.length ? { metin: [oncul.length && t('is_geri_oncul', { kod: kayit.is.kod, onc: oncul.join(', ') }), ardil.length && t('is_geri_ardil', { kod: kayit.is.kod, liste: ardil.join(', ') })].filter(Boolean).join(' ') } : null);
   };
   const eksik = suresiEksik(proje);
   // Ekran okuyucu hücrenin hangi işe ait ve hatalı olduğunu söylesin
@@ -199,7 +206,7 @@ export function Isler({ proje, guncelle, bulgular, sim, tarihIste, tatilTaslak, 
         <button type="button" className="dugme ikincil" onClick={ekle} disabled={proje.isler.length >= 500}>
           + {t('is_ekle')}
         </button>
-        <GeriAl metin={silinen?.metin} geriAl={() => (setEskiKod({}), guncelle(isGeriAl(proje, silinen.kayit)), setSilinen(null))} kapat={() => setSilinen(null)} />
+        <GeriAl metin={silinen?.metin} geriAl={silinen?.kayit && geriAl} kapat={() => setSilinen(null)} />
         {uyarilar.length > 0 && <Bulgular bulgular={uyarilar} baslik={t('uyarilar')} />}
       </section>
       <Ayarlar proje={proje} guncelle={guncelle} bulgular={bulgular} tatilTaslak={tatilTaslak} setTatilTaslak={setTatilTaslak} />

@@ -525,6 +525,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2027-01-01 | Yayınlanmadı | 50 projeden ya da 2 MB'tan büyük kendi yedeğin geri yüklenir (yeni sınır 5.000 proje, 50 MB). Geri aldığın işin öncülü öbür sekmede silinmiş ya da kodu değişmişse söylenir. İş kodu "constructor" olunca Nasıl ekranı boş kalmaz |
 | 2027-01-01 | Yayınlanmadı | Olasılığı %100 olan riskin "Termin kayması" 0,0 değil gerçek etkisini gösterir; yöneticiye yazılan cümle ve sıralama da düzelir, tarihler değişmez. Dosyada aynı başlık iki kez varsa Excel de CSV gibi ilkini alır ve değerler farklıysa söylenir. Listenin sonundaki TOPLAM satırı iş sayılmaz |
 | 2027-01-01 | Yayınlanmadı | İş adında, sorumluda ya da açıklamada "JavaScript:" veya "<form" geçen kendi yedeğin artık geri yüklenir; önceden indirdiğin yedekler de. Metin süzülmez, ekrana metin olarak basılır |
 | 2026-12-28 | 0.5.0 | Özet satırı öncülken içindeki SS/FF/SF bağlı işler bitişi erkene çekmiyor; bitmiş işten sonraki bekleme veri tarihinden yeniden sayılmıyor. Aynı plan başka tarih verebilir: örnek dosyalardan biri 5 gün uzadı, biri 104 gün kısaldı; ikisi de elle izlenen yolla aynı. |

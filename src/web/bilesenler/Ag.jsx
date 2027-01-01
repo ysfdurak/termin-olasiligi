@@ -15,14 +15,14 @@ export function Ag({ proje, kritikYol = [], kritiklik }) {
   const yer = useMemo(() => {
     const { tamam, sira } = siraBul(proje.isler);
     if (!tamam) return null;
-    const seviye = {};
+    const seviye = Object.create(null); // anahtar iş kodu
     for (const i of sira) {
       const is = proje.isler[i];
       seviye[is.kod] = Math.max(-1, ...is.onculler.map((o) => seviye[o] ?? -1)) + 1;
     }
     const sutun = [];
     for (const is of proje.isler) (sutun[seviye[is.kod]] ||= []).push(is);
-    const konum = {};
+    const konum = Object.create(null);
     sutun.forEach((l, s) => l.forEach((is, r) => (konum[is.kod] = { x: 8 + s * (KG + ARA_X), y: 8 + r * (KY + ARA_Y) })));
     const g = 16 + sutun.length * (KG + ARA_X) - ARA_X;
     const y = 16 + Math.max(...sutun.map((l) => l.length)) * (KY + ARA_Y) - ARA_Y;

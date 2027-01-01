@@ -52,7 +52,9 @@ export function Nasil({ proje, sim, gecerli }) {
   const ad = Object.fromEntries(proje.isler.map((i) => [i.kod, i.ad]));
   const sirali = [...proje.isler].sort((x, y) => o.baslangic[x.kod] - o.baslangic[y.kod] || o.bitis[x.kod] - o.bitis[y.kod]);
   const enGec = o.toplam || 1;
-  const ek = (k) => (o.eklenen?.[k] || []).reduce((top, x) => top + x.gun, 0);
+  // Worker'dan gelen nesne olağan nesnedir: "constructor" adlı kod, yoksa bile bir şey döndürür (ekran boş kalıyordu)
+  const kendi = (m, k) => (m && Object.hasOwn(m, k) ? m[k] : undefined);
+  const ek = (k) => (kendi(o.eklenen, k) || []).reduce((top, x) => top + x.gun, 0);
   // Süreyi ya da başlangıcı üç tahminden başka bir şey de belirliyorsa söylenir
   const notlar = [
     s.gecenGun && t('nasil_not_veri', { n: s.gecenGun }),
@@ -116,7 +118,7 @@ export function Nasil({ proje, sim, gecerli }) {
                     <td className="sayi">
                       {sayi(o.sureler[k] - ek(k), dil)}
                       <span className="soluk kucuk"> ({a === b ? a : `${a}–${b}`})</span>
-                      {(o.eklenen?.[k] || []).map((x) => (
+                      {(kendi(o.eklenen, k) || []).map((x) => (
                         <span key={x.risk} className="kucuk">
                           {' '}
                           + {sayi(x.gun, dil)} ({x.risk})
@@ -125,7 +127,7 @@ export function Nasil({ proje, sim, gecerli }) {
                     </td>
                     <td className="sayi">
                       {sayi(o.baslangic[k], dil)}
-                      {o.bekledigi?.[k] && <span className="soluk kucuk"> ({t('nasil_bekledi', { kod: o.bekledigi[k] })})</span>}
+                      {kendi(o.bekledigi, k) && <span className="soluk kucuk"> ({t('nasil_bekledi', { kod: o.bekledigi[k] })})</span>}
                     </td>
                     <td className="sayi">{sayi(o.bitis[k], dil)}</td>
                     <td className="gantt" aria-hidden="true">

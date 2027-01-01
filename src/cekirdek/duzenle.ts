@@ -54,6 +54,15 @@ export function isGeriAl(p: Proje, k: IsKaydi): Proje {
   return { ...p, isler, ...(riskler ? { riskler } : {}) };
 }
 
+/**
+ * Geri almada kurulamayacak bağlar: silinen işin artık listede olmayan öncülleri ve ardılları (öbür sekmede silinmiş ya da kodu
+ * değişmiş). Kullanıcıya söylenir; iş öncülsüz dönerse ilk günden başlar ve termin kısalır.
+ */
+export function geriAlEksik(p: Proje, k: IsKaydi): { oncul: string[]; ardil: string[] } {
+  const kodlar = new Set(p.isler.map((x) => x.kod));
+  return { oncul: k.is.onculler.filter((o) => !kodlar.has(o)), ardil: k.baglar.map((b) => b.kod).filter((o) => !kodlar.has(o)) };
+}
+
 /** Silinen riski projenin şimdiki hâline geri koyar. */
 export function riskGeriAl(p: Proje, risk: Risk, sira: number): Proje {
   const riskler = [...(p.riskler ?? [])];

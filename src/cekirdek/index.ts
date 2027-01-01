@@ -13,6 +13,6 @@ export { ARALIK_SINIRI, VARSAYILAN_ARALIK, onculleriOku, onculMetni } from './ms
 export type { TahminAraligi } from './ms-project.ts';
 export { ornekProjeler, ORNEK_KIMLIKLER } from './ornekler.ts';
 export { bulguMetni } from './metin.ts';
-export { isGeriAl, isSil, kayitKodu, kodDegistir, riskGeriAl } from './duzenle.ts';
+export { geriAlEksik, isGeriAl, isSil, kayitKodu, kodDegistir, riskGeriAl } from './duzenle.ts';
 export { klasikFark } from './klasik.ts';
 export type { KlasikFark } from './klasik.ts';
