@@ -1,0 +1,12 @@
+{
+  "_not": "Rol × ekran testi (tests/yuk/rol_ekran.py, şablon ysfdurak.com/sablonlar/kurum-paketi/yuk): her rol her ekranı açar; açılışta 5xx, JavaScript hatası ya da başka adrese dönme olmamalı. Termin'de hesap ve rol yetkisi yok (roller yalnız kullanım biçimi); sunucu API'si yalnız /mcp. Proje sekmeleri src/web/App.jsx SEKMELER'den; oraya yeni sekme eklenip buraya eklenmezse test kırmızı.",
+  "api": "/mcp",
+  "yonlendirici": {"dosya": "src/web/App.jsx", "desen": "'([a-z]+)',?(?=[^\\]\\n]*\\];)"},
+  "ekranlar": {
+    "projeler": "#/",
+    "sonuc": "#/p/ornek-yontem/sonuc",
+    "isler": "#/p/ornek-yontem/isler",
+    "senaryo": "#/p/ornek-yontem/senaryo",
+    "nasil": "#/p/ornek-yontem/nasil"
+  }
+}

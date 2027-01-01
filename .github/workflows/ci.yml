@@ -41,6 +41,29 @@ jobs:
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8082/healthz && break; sleep 1; done
           python tests/ekran/ekran_testleri.py --adres http://127.0.0.1:8082/ --ayar tests/ekran/ekran.json
           python tests/ekran/zaman_matrisi.py --adres http://127.0.0.1:8082/ --ayar tests/ekran/ekran.json   # zaman matrisi: 38 an (ay/yıl sonu, gece yarısı, vardiya, boş dönem), aynı sunucu
+      # Yük senaryosu duman testi ve rol × ekran (ortak şablon sablonlar/kurum-paketi/yuk): gece yük testi bu senaryoyla girer;
+      # uygulama değişip senaryo eski kalırsa adım düşer, PR kırmızı olur. Rol × ekran her rolle her ekranı açar (5xx, JavaScript
+      # hatası, başka adrese dönme). Yeni proje sekmesi tests/yuk/ekranlar.json'a girmezse kırmızı.
+      - name: Senaryo duman testi ve rol × ekran (demo)
+        run: |
+          python tests/yuk/senaryo_duman.py --adres http://127.0.0.1:8082/ --senaryo tests/yuk/senaryo.py --tekrar 3
+          python tests/yuk/rol_ekran.py --adres http://127.0.0.1:8082/ --senaryo tests/yuk/senaryo.py --ekranlar tests/yuk/ekranlar.json
+      # Kurum kipi PR'da (1 Ocak 2027, ysfdurak.com#887 karar 8): kurum kurulumunun ayarları (MCP kapalı, geri bildirim kurumun
+      # adresine, kurumun saat dilimi) yalnız sürümde imajın açılışıyla deneniyordu. Senaryo YUK_KURUM_GERI_BILDIRIM görünce
+      # kurum kipinde koşar: sayfadaki geri bildirim adresi kurumunki mi, sayfa dışarıya istek atıyor mu (KURULUM.md: "Hiçbir şey").
+      - name: Senaryo duman testi ve rol × ekran (kurum kipi)
+        env:
+          YUK_KURUM_GERI_BILDIRIM: termin@firma.test
+        run: |
+          PORT=8084 TERMIN_GERI_BILDIRIM_ADRES="$YUK_KURUM_GERI_BILDIRIM" TERMIN_SAAT_DILIMI=Europe/London IZINLI_KAYNAKLAR=https://termin.firma.test \
+            node server/index.ts > kurum.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8084/healthz && break; sleep 1; done
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8084/mcp)" = "404"   # MCP kurumda kapalı
+          python tests/yuk/senaryo_duman.py --adres http://127.0.0.1:8084/ --senaryo tests/yuk/senaryo.py --tekrar 3
+          python tests/yuk/rol_ekran.py --adres http://127.0.0.1:8084/ --senaryo tests/yuk/senaryo.py --ekranlar tests/yuk/ekranlar.json
+      - name: Sunucu günlüğü
+        if: failure()
+        run: tail -n 40 ekran.log kurum.log || true
       - name: Bilinen açıklar (yalnız çalışma zamanı bağımlılıkları)
         run: npm audit --omit=dev --audit-level=high
   docker:
