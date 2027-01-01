@@ -1,6 +1,8 @@
 // Tarayıcı kaydı: kullanıcının projeleri ve değiştirilmiş örnekler yalnız bu tarayıcıda durur.
-// Kayıt ve yedek dosyası güven sınırıdır: şema, tür ve uzunluk denetimi yapılır; etkin HTML içeren yedek reddedilir.
-// (Ekrana yazarken React zaten kaçışlar; bu denetim kötü niyetli yedeğin kayda hiç girmemesi için.)
+// Kayıt ve yedek dosyası güven sınırıdır: alanlar tek tek seçilir; tür, biçim ve uzunluk denetlenir (projeTemizle). Kimlik, iş
+// kodu, tarih, durum ve bağ türü yalnız izinli biçimde alınır. Kullanıcının yazdığı metin süzülmez: "JavaScript: giriş ekranı"
+// olağan bir iş adıdır, süzgeç uygulamanın kendi yedeğini reddettiriyordu (1 Ocak 2027). Metin ekrana yalnız metin olarak
+// basılır: src/ altında HTML basan yol yoktur (tests/html-yolu.test.ts) ve tests/e2e/yedek_metni.py her ekranda dener.
 import { SINIR, tarihGecerli } from '../cekirdek/ag.ts';
 import { BAG_TURLERI } from '../cekirdek/tipler.ts';
 import { DosyaHatasi } from '../cekirdek/ice-aktar.ts';
@@ -8,8 +10,6 @@ import { bugun } from '../cekirdek/takvim.ts';
 
 const ANAHTAR = 'termin.v1';
 export const YEDEK_SINIRI = 2 * 1024 * 1024;
-// on…= yalnız bir etiketin içinde etkindir: "Onay = 3 gün" adlı iş zararsızdır
-const ETKIN_HTML = /<\s*script|<\s*iframe|<[a-z!/][^>]*\bon[a-z]+\s*=|javascript:/i;
 const KOD = /^[\p{L}\p{N}._-]{1,20}$/u;
 
 function oku() {
@@ -152,7 +152,6 @@ export function kaydet(onceki, yeni) {
 /** Yedek dosyası (JSON) → projeler. Hata metni fırlatır. */
 export function yedektenOku(metin, yeniKimlik) {
   if (metin.length > YEDEK_SINIRI) throw new DosyaHatasi('buyuk', '2 MB', '2');
-  if (ETKIN_HTML.test(metin)) throw new DosyaHatasi('yedek_html', 'HTML/script');
   let j;
   try {
     j = JSON.parse(metin);
