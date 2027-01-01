@@ -2,7 +2,7 @@
 // Okuma güven sınırıdır: dosya boyutu okunmadan önce, açılmış boyut ve parça sayısı AÇILIRKEN sayılarak sınırlanır
 // (zip'teki beyan edilen boyuta güvenilmez; 200 KB'lık dosya 200 MB'a açılabilir).
 import { Unzip, UnzipInflate, strFromU8, strToU8, zipSync } from 'fflate';
-import { DosyaHatasi, zorunluEksik } from '../cekirdek/ice-aktar.ts';
+import { basliklariAyir, DosyaHatasi, zorunluEksik } from '../cekirdek/ice-aktar.ts';
 
 export const DOSYA_SINIRI = 5 * 1024 * 1024;
 const ACILMIS_SINIRI = 40 * 1024 * 1024;
@@ -112,7 +112,7 @@ function sayfaOku(belge, ortak) {
   }
   const dolu = satirlar.filter((s) => s.some((x) => x !== undefined && String(x).trim() !== ''));
   if (!dolu.length) return [];
-  const bas = Array.from(dolu[0], (b, i) => (b === undefined || String(b).trim() === '' ? `Sütun ${i + 1}` : String(b).trim()));
+  const bas = basliklariAyir(Array.from(dolu[0], (b, i) => (b === undefined || String(b).trim() === '' ? `Sütun ${i + 1}` : String(b).trim())));
   return dolu.slice(1).map((s) => Object.fromEntries(bas.map((b, i) => [b, s[i] ?? ''])));
 }
 

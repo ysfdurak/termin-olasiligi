@@ -251,6 +251,8 @@ function AktarmaOnizleme({ r, vazgec, tamam, degis, aralikDegis }) {
           {r.proje.isler.length > 3 && ' …'}
         </p>
       )}
+      {r.cifteSutun && <p className="uyari-metin kucuk">{t('aktarma_cifte_sutun', { s: r.cifteSutun.join(', ') })}</p>}
+      {r.toplamSatiri && <p className="kucuk">{t('aktarma_toplam', { s: r.toplamSatiri })}</p>}
       {r.belirsizSayi && <p className="uyari-metin kucuk">{t('aktarma_belirsiz', { s: r.belirsizSayi })}</p>}
       {r.otomatikKod && <p className="kucuk">{t('aktarma_otomatik_kod')}</p>}
       {r.tarihtenHesaplanan > 0 && <p className="kucuk">{t('aktarma_tarih', { n: r.tarihtenHesaplanan })}</p>}
