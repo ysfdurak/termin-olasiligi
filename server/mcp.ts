@@ -281,6 +281,8 @@ export function mcpIsleyici({ grafikHtml, kayit, hesapBitti = () => {} }: { graf
           if (r.otomatikKod) notlar.push('Kod sütunu yok; satır numarası kod olarak kullanıldı.');
           if (r.tarihtenHesaplanan) notlar.push(`${r.tarihtenHesaplanan} biten işin süresi tarihlerden hesaplandı.`);
           if (r.belirsizSayi) notlar.push(`"${r.belirsizSayi}" gibi sayılarda nokta ondalık sayıldı (1.000 = 1). Bin kastediliyorsa noktayı kaldırın.`);
+          if (r.cifteSutun) notlar.push(`Dosyada aynı başlık birden çok kez var ve değerleri farklı: ${r.cifteSutun.join(', ')}. İlk sütun alındı; doğrusunun bu olduğunu kullanıcıya sorun.`);
+          if (r.toplamSatiri) notlar.push(`Listenin sonundaki "${r.toplamSatiri}" satırı iş sayılmadı.`);
           if (r.atlanan.bos + r.atlanan.iptal) notlar.push(`${r.atlanan.bos + r.atlanan.iptal} boş/iptal satır atlandı.`);
         } else {
           proje = { ...ust, isler: a.isler!.map((is) => ({ ...is, onculler: is.onculler || [] })) };

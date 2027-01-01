@@ -79,6 +79,13 @@ export function* simuleEtAdim(p: Proje, secenek?: SimSecenek, adim = Infinity): 
   const rToplam = new Float64Array(riskler.length);
   const rGecikme = new Float64Array(riskler.length);
   const oldu = new Uint8Array(riskler.length);
+  // Hep (ya da neredeyse hep) gerçekleşen riskte "gerçekleşmediği turlar" yoktur; etki aynı turun o risk çıkarılmış hâliyle bulunur.
+  // Her turda sıradaki bir risk denenir: hesap en çok iki katına çıkar, rastgele sayı sırası ve öteki sonuçlar değişmez.
+  const surekli = riskler.map((_, q) => q).filter((q) => (1 - riskler[q].olasilik) * tur < 30);
+  const gecikme = new Float64Array(riskler.length);
+  const farkToplam = new Float64Array(riskler.length);
+  const farkSay = new Float64Array(riskler.length);
+  const risksiz = new Float64Array(surekli.length ? ag.n : 0);
   const n = ag.n;
   const r = uretec(tohum);
   const z = normalUretec(r);
@@ -109,11 +116,23 @@ export function* simuleEtAdim(p: Proje, secenek?: SimSecenek, adim = Infinity): 
       const g = rk.b - rk.a <= 0 ? rk.a : pertCek(rk.a, rk.m, rk.b, r, z);
       for (const i of rk.isler) sure[i] += g;
       oldu[q] = 1;
+      gecikme[q] = g;
       if (k === 0) for (const i of rk.isler) (eklenen[ag.kod[i]] ||= []).push({ risk: rk.kod, gun: g });
       rSay[q]++;
       rGecikme[q] += g;
     }
+    const sq = surekli.length ? surekli[k % surekli.length] : -1;
+    let t0q = 0;
+    if (sq >= 0 && oldu[sq]) {
+      risksiz.set(sure);
+      for (const i of riskler[sq].isler) risksiz[i] -= gecikme[sq];
+      t0q = hesapla(risksiz, es, ef, lf, kritik); // asıl hesap aşağıda aynı dizilerin üstüne yazar
+    }
     const t = hesapla(sure, es, ef, lf, kritik);
+    if (sq >= 0 && oldu[sq]) {
+      farkToplam[sq] += t - t0q;
+      farkSay[sq]++;
+    }
     toplamlar[k] = t;
     for (let q = 0; q < riskler.length; q++) if (oldu[q]) rToplam[q] += t;
     sy += t;
@@ -186,7 +205,7 @@ export function* simuleEtAdim(p: Proje, secenek?: SimSecenek, adim = Infinity): 
   if (riskler.length) {
     sonuc.riskler = riskler.map((rk, q): RiskSonucu => {
       const c = rSay[q];
-      const etki = c > 0 && c < tur ? rToplam[q] / c - (sy - rToplam[q]) / (tur - c) : 0;
+      const etki = farkSay[q] > 0 ? farkToplam[q] / farkSay[q] : c > 0 && c < tur ? rToplam[q] / c - (sy - rToplam[q]) / (tur - c) : 0;
       return { kod: rk.kod, ad: rk.ad, gerceklesme: c / tur, etki, ortalamaGecikme: c > 0 ? rGecikme[q] / c : 0 };
     });
   }

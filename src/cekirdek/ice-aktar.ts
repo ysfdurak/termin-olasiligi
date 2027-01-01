@@ -168,6 +168,10 @@ export interface AktarmaRaporu {
   otomatikKod: boolean;
   /** "1.000" gibi hem bin hem 1 okunabilen ilk süre. Nokta ondalık sayılır; kullanıcıya söylenir. */
   belirsizSayi?: string;
+  /** Başlığı dosyada birden çok kez geçen ve değerleri ayrışan sütunlar; ilki alındı, kullanıcıya söylenir. */
+  cifteSutun?: string[];
+  /** Listenin sonundaki TOPLAM satırı iş sayılmadı. */
+  toplamSatiri?: string;
   /** Dosyada tek süre vardı: iyimser ve kötümser bu aralıkla önerildi. */
   aralik?: TahminAraligi;
   /** Bekleme süreli bağ başına eklenen bekleme işi sayısı. */
@@ -192,6 +196,34 @@ export interface AktarmaRaporu {
   dosyaBaslangici?: string;
 }
 
+/** Aynı başlık ikinci kez geçerse "ad (2)" olur (CSV okuyucusuyla aynı yazım): satır nesnesinde sonraki sütun öncekini ezmesin. */
+export function basliklariAyir(basliklar: string[]): string[] {
+  const mevcut = new Set(basliklar);
+  const gorulen = new Set<string>();
+  return basliklar.map((b) => {
+    let ad = b;
+    for (let n = 2; gorulen.has(ad) || (ad !== b && mevcut.has(ad)); n++) ad = `${b} (${n})`;
+    gorulen.add(ad);
+    return ad;
+  });
+}
+
+/** Kullanılan sütunun başlığı dosyada yineleniyor ve değerleri tutmuyor mu? Hangisinin geçerli olduğunu dosya söylemez. */
+function cifteBul(basliklar: string[], eslesen: Partial<Record<Alan, string>>, satirlar: Record<string, unknown>[]): string[] {
+  const duz = (v: unknown) => String(v ?? '').trim();
+  return [...new Set(Object.values(eslesen))].filter((ad) => basliklar.some((b) => b.startsWith(`${ad} (`) && /^ \(\d+\)$/.test(b.slice(ad.length)) && satirlar.some((s) => duz(s[ad]) !== duz(s[b]))));
+}
+
+const TOPLAM_ADI = /^(?:(?:genel|ara|alt)_)?toplam(?:lar)?(?:_(?:sure|gun))?$|^(?:(?:grand|sub)_?)?totals?(?:_(?:duration|days))?$/;
+/** Listenin en altındaki TOPLAM satırı: iş kodu ve öncülü yoktur, adı yalnız "toplam" der. Ortadaki ya da kodlu "Toplam" iş sayılır. */
+function toplamBul(satirlar: Record<string, unknown>[], e: Partial<Record<Alan, string>>): number {
+  const al = (i: number, a: Alan) => (e[a] ? String(satirlar[i][e[a] as string] ?? '').trim() : '');
+  let i = satirlar.length - 1;
+  while (i > 0 && Object.values(satirlar[i]).every((v) => String(v ?? '').trim() === '')) i--;
+  if (i < 1 || (al(i, 'kod') && al(i, 'ad')) || al(i, 'onculler')) return -1;
+  return TOPLAM_ADI.test(basligiSadelestir(al(i, 'ad') || al(i, 'kod'))) ? i : -1;
+}
+
 /**
  * Satırlardan proje kurar. Zorunlu alanlar: iş adı ve üç tahmin. Kod sütunu yoksa satır sırası kod olur
  * (öncüller de satır numarasıyla yazılabilir). Fazla satır sessizce kesilmez: hata döner.
@@ -204,6 +236,8 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   const otomatikKod = !e.kod;
   const isler: Is[] = [];
   const atlanan = { bos: 0, iptal: 0 };
+  const cifteSutun = cifteBul(basliklar, e, satirlar);
+  const toplamSira = toplamBul(satirlar, e);
   let tarihtenHesaplanan = 0;
   let belirsizSayi: string | undefined;
   const tekSure = tekSureMi(e);
@@ -221,6 +255,7 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   const satirIsi = new Map<number, Is>();
   const ozetBaglari = new Map<number, Bag[]>();
   satirlar.forEach((s, i) => {
+    if (i === toplamSira) return; // süreler iki kez hesaba girmesin
     const al = (a: Alan) => (e[a] ? s[e[a] as string] : undefined);
     const ad = kirp(al('ad'), SINIR.adUzunluk);
     const kod = satirKod[i];
@@ -284,6 +319,7 @@ export function satirlardanProje(satirlar: Record<string, unknown>[], ust: { id:
   const baslangiclar = tekSure && e.basladi && (us || !tarihler.some((x) => typeof x === 'string' && x.includes('/'))) ? satirlar.map((s) => tarihOku(s[e.basladi!], us)).filter((x): x is string => !!x).sort() : [];
   return {
     proje, eslesen: e, eksik, satir: satirlar.length, atlanan, tarihtenHesaplanan, otomatikKod, ...(belirsizSayi ? { belirsizSayi } : {}),
+    ...(cifteSutun.length ? { cifteSutun } : {}), ...(toplamSira >= 0 ? { toplamSatiri: kirp((e.ad && satirlar[toplamSira][e.ad]) || (e.kod && satirlar[toplamSira][e.kod]), 40) } : {}),
     beklemeler, ozetUclari, farkliBaglar, tipliBaglar, ozetBagi, ozetBagiIs, ozetSatir: ozetler ? ozetler.ozet.filter(Boolean).length : 0,
     ...(tekSure ? { aralik: pay } : {}), ...(tekSure && !ozetler ? { ozetBilinmiyor: true } : {}), ...(baslangiclar.length ? { dosyaBaslangici: baslangiclar[0] } : {}),
   };

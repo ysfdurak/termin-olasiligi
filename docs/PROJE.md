@@ -525,6 +525,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2027-01-01 | Yayınlanmadı | Olasılığı %100 olan riskin "Termin kayması" 0,0 değil gerçek etkisini gösterir; yöneticiye yazılan cümle ve sıralama da düzelir, tarihler değişmez. Dosyada aynı başlık iki kez varsa Excel de CSV gibi ilkini alır ve değerler farklıysa söylenir. Listenin sonundaki TOPLAM satırı iş sayılmaz |
 | 2027-01-01 | Yayınlanmadı | İş adında, sorumluda ya da açıklamada "JavaScript:" veya "<form" geçen kendi yedeğin artık geri yüklenir; önceden indirdiğin yedekler de. Metin süzülmez, ekrana metin olarak basılır |
 | 2026-12-28 | 0.5.0 | Özet satırı öncülken içindeki SS/FF/SF bağlı işler bitişi erkene çekmiyor; bitmiş işten sonraki bekleme veri tarihinden yeniden sayılmıyor. Aynı plan başka tarih verebilir: örnek dosyalardan biri 5 gün uzadı, biri 104 gün kısaldı; ikisi de elle izlenen yolla aynı. |
 | 2026-12-24 (3) | – | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (ana betik 356 → 111 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.ts`, `tests/statik.test.ts`). |
