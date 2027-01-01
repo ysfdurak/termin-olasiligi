@@ -336,7 +336,8 @@ sağlık ve CSP başlığını denetliyor; ilk gönderimde yeşil olduğunu gör
 | Tarama bulguları | `tests/tarama19.test.ts` (23 test) | Biten iş, eksik ve eskimiş veri tarihi, geri alma, boş risk, iş silme, kod değiştirme, Windows-1254 CSV, iki sekme birleştirme, Excel varsayımları |
 | Ekran testleri | `tests/ekran/` (ortak araç, kopya değiştirilmez) | `ekran.json`: her ciddi bulgu için bir kural, TR/EN sayı eşitliği, geçersiz giriş, taslak, taşma, dosya, rastgele kullanım; `hoyrat.py` haftalık |
 | Sunucu + MCP | `tests/sunucu.test.ts` (7 test) | CSP ve 6 başlık, satır içi betik yok, dizin gezme (4 deneme), 405/413/415/400/403/429, 6 aracın tamamı, MCP App kaynağı |
-| Tarayıcı | `tests/e2e/gezinti.py` (16 kontrol) | Konsol/CSP hatası yok, sayılar ekranda, senaryo, hata iletisi, CSV ve .xlsx şablon gidiş-dönüş, kötü yedek reddi, kayıttaki betik çalışmıyor, İngilizce, telefonda taşma yok |
+| Yedek metni | `tests/e2e/yedek_metni.py`, `tests/html-yolu.test.ts` | "JavaScript: giriş ekranı" taşıyan kendi yedeğin birebir döner; işaretli metin iki dilde, her ekranda ve yazdırmada yazı olarak kalır; `src/` altında HTML basan yol yok |
+| Tarayıcı | `tests/e2e/gezinti.py` (16 kontrol) | Konsol/CSP hatası yok, sayılar ekranda, senaryo, hata iletisi, CSV ve .xlsx şablon gidiş-dönüş, bozuk yedek reddi, kayıttaki betik çalışmıyor, İngilizce, telefonda taşma yok |
 | Güvenlik | `tara.py --audit` + `zehir_gezgin.py` (iki kip) | Temiz; 74 kayıtlı metin betikle değiştirildi, tetiklenen yok |
 
 **Örneklem test sonucu (27 Kasım 2026, yerel):**
@@ -472,7 +473,7 @@ MCP de durumsuz. KVKK açısından en temiz yol, ayrıca yedek ve veritabanı de
 
 **10. "Excel dosyasından saldırı gelebilir mi?"**
 Zip bombası: açılmış boyut açılırken sayılıyor, 40 MB'ta duruyor. Değerler tür/uzunluk denetiminden
-geçiyor. Ekrana yazarken React kaçışlıyor; betikli yedek dosyası reddediliyor. Dışarı verdiğim CSV'de
+geçiyor. Ekrana yazarken React kaçışlıyor; HTML basan yol yok ve bunu bir test tutuyor. Metni süzmüyorum: süzgeç "JavaScript: giriş ekranı" adlı işi taşıyan yedeği geri yükletmiyordu. Dışarı verdiğim CSV'de
 `=`, `+`, `-`, `@` ile başlayan metnin başına `'` ekliyorum (formül enjeksiyonu).
 
 ---
@@ -524,6 +525,7 @@ kritikliğine bak.
 
 | Tarih | Sürüm | Değişiklik |
 | --- | --- | --- |
+| 2027-01-01 | Yayınlanmadı | İş adında, sorumluda ya da açıklamada "JavaScript:" veya "<form" geçen kendi yedeğin artık geri yüklenir; önceden indirdiğin yedekler de. Metin süzülmez, ekrana metin olarak basılır |
 | 2026-12-28 | 0.5.0 | Özet satırı öncülken içindeki SS/FF/SF bağlı işler bitişi erkene çekmiyor; bitmiş işten sonraki bekleme veri tarihinden yeniden sayılmıyor. Aynı plan başka tarih verebilir: örnek dosyalardan biri 5 gün uzadı, biri 104 gün kısaldı; ikisi de elle izlenen yolla aynı. |
 | 2026-12-24 (3) | – | Arayüz dosyaları (HTML, betik, stil) sunucudan sıkıştırılmış gider (ana betik 356 → 111 KB) ve değişmediyse yeniden inmez (ETag, 304); kurumun ters vekilinde sıkıştırma kapalı olsa da telefonda ilk açılış uzamaz. API yanıtları bilerek sıkıştırılmaz (`server/statik.ts`, `tests/statik.test.ts`). |
 | 2026-12-24 (2) | – | MS Project listesi alınır: tek süre "olası" sayılır, aralık kullanıcıya sorulur, bekleme süresi ve özet satırı tanınır (TOL-02, bölüm 4.10). MCP `proje_yukle` aynı dosyayı okur (`aralik`). |

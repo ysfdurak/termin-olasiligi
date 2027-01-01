@@ -1,6 +1,6 @@
 """Tarayıcı duman testi (Playwright, Python). Sunucuyu kendisi başlatır: python3 tests/e2e/gezinti.py
 Önce: npm run build. Denetlenenler: CSP ihlali ve konsol hatası yok, üç örnek hesaplanıyor, sekmeler, EN,
-CSV ve .xlsx şablon içe aktarma, kötü niyetli yedeğin reddi, kayıttaki betikli değerin çalışmaması, telefon görünümü."""
+CSV ve .xlsx şablon içe aktarma, bozuk yedeğin reddi, kayıttaki betikli değerin çalışmaması, telefon görünümü."""
 import json, os, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -165,13 +165,13 @@ try:
             pg.click('text=Excel (.xlsx)')
         kontrol(d.value.suggested_filename.endswith('.xlsx'), 'sonuç Excel indirildi')
 
-        # Kötü niyetli yedek reddedilir
+        # Proje taşımayan dosya reddedilir; olağan metin taşıyan yedek yedek_metni.py'de denenir
         kotu = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False)
-        json.dump({'projeler': [{'id': 'x', 'ad': '<img src=x onerror=alert(1)>', 'baslangic': '2026-12-01', 'isler': []}]}, kotu); kotu.close()
+        json.dump({'baska': 1}, kotu); kotu.close()
         pg.goto(B + '/')
         pg.set_input_files('input[accept=".json,application/json"]', kotu.name)
         pg.wait_for_selector('.ileti.hata')
-        kontrol('geçersiz' in pg.inner_text('.ileti.hata'), 'kötü yedek reddi')
+        kontrol('geçersiz' in pg.inner_text('.ileti.hata'), 'bozuk yedek reddi')
 
         # Kayıttaki betikli değer çalışmaz (React kaçışlar); öznitelik ve metin
         zehir = '"><img src=x onerror="window.__zehir=1">'

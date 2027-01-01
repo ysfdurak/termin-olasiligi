@@ -6,7 +6,7 @@ import {
 } from '../src/cekirdek/index.ts';
 import type { Is, Proje } from '../src/cekirdek/index.ts';
 // @ts-expect-error web modülü düz JavaScript; tür bildirimi yok
-import { ayniyiKoru, birlestir, projeTemizle, yedektenOku } from '../src/web/depo.js';
+import { ayniyiKoru, birlestir, projeTemizle, yedekMetni, yedektenOku } from '../src/web/depo.js';
 // @ts-expect-error web modülü düz JavaScript; tür bildirimi yok
 import { sonucSayfalari } from '../src/web/disaAktar.js';
 
@@ -230,10 +230,18 @@ test('N8: boş süre Excel ve CSV satırına NaN yazılmaz', () => {
   assert.deepEqual(projedenSatirlar(proje([is('A', [NaN, NaN, NaN], [], bitti(4))]))[0].slice(2, 5), ['', '', '']);
 });
 
-test('N9: "Onay = 3" yedeği okunur, olay öznitelikli etiket reddedilir; değişmeyen proje nesnesi korunur; ters "devam" uyarılır', () => {
+test('N9: yedekteki metin süzülmez, yapısal alan izinli biçime uyar; değişmeyen proje nesnesi korunur; ters "devam" uyarılır', () => {
   const yedek = (ad: string) => JSON.stringify({ projeler: [{ id: 'p-1', ad, baslangic: '2026-12-01', isler: [] }] });
-  assert.equal(yedektenOku(yedek('Onay = 3 gün'), () => 'x')[0].ad, 'Onay = 3 gün');
-  for (const k of ['<img src=x onerror=alert(1)>', '<svg/onload=alert(1)>', '<script>', 'a <b class="x" onclick = "y">']) assert.throws(() => yedektenOku(yedek(k), () => 'x'), k);
+  for (const ad of ['Onay = 3 gün', 'JavaScript: giriş ekranı', 'Kurulum <form onay = 3>', '<script> etiketi', 'a <b class="x" onclick = "y">', "<iframe> & 'tırnak'"]) assert.equal(yedektenOku(yedek(ad), () => 'x')[0].ad, ad);
+  // Uygulamanın kendi yedeği birebir döner: bütün metin alanları
+  const m = 'JavaScript: <form onay = 3> & "ad"';
+  const dolu = projeTemizle({ ...proje([{ ...is('A', [1, 2, 3]), ad: m, sorumlu: m, kategori: m }]), id: 'p-dolu', ad: m, aciklama: m, riskler: [{ kod: 'R1', ad: m, olasilik: 0.5, iyimser: 1, olasi: 2, kotumser: 3, isler: ['A'] }] }, () => 'x');
+  assert.deepEqual(yedektenOku(yedekMetni([dolu]), () => 'x'), [dolu]);
+  const y = yedektenOku(JSON.stringify({ projeler: [{ id: '"><b>', ad: 'a', baslangic: '<b>', isler: [{ kod: '<b>"x', ad: 'i', durum: '<b>', baglar: [{ oncul: 'B', tur: '<b>', bekleme: 1 }] }] }] }), () => 'yeni-1')[0];
+  assert.equal(y.id, 'yeni-1');
+  assert.match(y.baslangic, /^\d{4}-\d\d-\d\d$/);
+  assert.equal(y.isler[0].kod, 'bx');
+  assert.ok(!('durum' in y.isler[0]) && !('baglar' in y.isler[0]));
   const a = proje([is('A', [2, 3, NaN])]), c = { ...a, id: 'c' };
   const gelen = JSON.parse(JSON.stringify({ projeler: [a, { ...c, ad: 'yeni' }] })).projeler.map((p: any) => projeTemizle(p, () => 'x'));
   const s = ayniyiKoru({ projeler: [a, c], ornekDegisiklik: {} }, { projeler: gelen, ornekDegisiklik: {} });

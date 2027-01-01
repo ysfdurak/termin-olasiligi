@@ -142,7 +142,7 @@ Portföyün ortak güvenlik temeline göre kuruldu (ysfdurak.com → `docs/GUVEN
   Ekrana giden her değer React tarafından kaçışlanır (`innerHTML` yok).
 - **İçe aktarma:** Dosya boyutu okunmadan önce sınırlı (5 MB); .xlsx açılırken açılmış boyut (40 MB) ve
   parça sayısı sayılarak sınırlanır. Değerler tür, uzunluk ve aralık denetiminden geçer; en çok 500 iş.
-  Etkin HTML içeren yedek reddedilir. CSV dışa aktarımında formül enjeksiyonu önlenir.
+  Yedekte kimlik, iş kodu, tarih, durum ve bağ türü yalnız izinli biçimde alınır; kullanıcının metni süzülmez, metin olarak basılır. CSV dışa aktarımında formül enjeksiyonu önlenir.
 - **Sunucu:** Dizin gezme yok, gövde sınırı (413), IP başına hız sınırı (429; IP yalnız özel ağdaki
   vekilden), tarayıcıdan gelen MCP isteğinde Origin denetimi, beklenmeyen hatada genel ileti.
   MCP'de tur sayısı en çok 20.000; büyük projede tur × iş sayısı 1.000.000'u geçmez (500 işte 2.000 tur), kısaltılırsa sonuçta `turKisaltildi` yazar. Aynı anda en çok bir hesap yapılır; o sırada gelen ikinci hesap isteği 429 "sunucu meşgul" (`Retry-After: 2`) alır.
